@@ -1,46 +1,61 @@
 import { useState } from "react";
+import { Link } from "react-router";
+import { useAuth } from "../../../hooks/useAuth";
 import styles from "./AuthModal.module.css";
 
 export default function AuthModal({
   isOpen = false,
-  initialMode = "login",
-  mode: controlledMode,
-  onModeChange,
   onClose,
   isPage = false,
+  isSignUp = false,
+  returnState,
   onLogin,
 }) {
-  const [localMode, setLocalMode] = useState(initialMode);
-  const mode = controlledMode ?? localMode;
-  const setMode = onModeChange ?? setLocalMode;
-  const [name, setName] = useState("Alex Carter");
-  const [email, setEmail] = useState("you@example.com");
+  const auth = useAuth();
+  const [formError, setFormError] = useState("");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  let submitLabel = "Log In";
+  if (isSignUp) submitLabel = "Sign Up";
+  if (auth.isPending) submitLabel = "Please wait…";
 
   if (!isOpen && !isPage) return null;
 
-  const isSignUp = mode === "signup";
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (onLogin) {
-      onLogin({
-        name: isSignUp ? name : email.split("@")[0] || "YZY User",
-        email,
-      });
-    }
-    if (onClose) onClose();
+  const complete = (user) => {
+    if (!user) return;
+    setPassword("");
+    onLogin?.(user);
+    onClose?.();
   };
 
-  const handleDemoListener = () => {
-    if (onLogin) {
-      onLogin({
-        name: "Demo Listener",
-        email: "listener@yzy.music",
-      });
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (auth.isPending || auth.isLoading) return;
+    setFormError("");
+    try {
+      const credentials = { email: email.trim(), password };
+      let user;
+      if (isSignUp) {
+        user = await auth.register({ ...credentials, name: name.trim() });
+      } else {
+        user = await auth.login(credentials);
+      }
+      complete(user);
+    } catch (error) {
+      setFormError(error.message);
     }
-    if (onClose) onClose();
+  };
+
+  const handleDemoListener = async () => {
+    if (auth.isPending || auth.isLoading) return;
+    setFormError("");
+    try {
+      complete(await auth.loginDemo());
+    } catch (error) {
+      setFormError(error.message);
+    }
   };
 
   const content = (
@@ -78,65 +93,46 @@ export default function AuthModal({
         </div>
 
         <h1 className={styles.title}>
-          {isSignUp ? "Create your YZY account" : "Log in to keep listening"}
+          {isSignUp ? "Sign up to start listening" : "Log in to keep listening"}
         </h1>
         <p className={styles.subtitle}>
           {isSignUp
-            ? "Sign up free and build your own library of playlists in seconds."
-            : "Your playlists and liked songs are waiting."}
+            ? "Create your account and build your music library."
+            : "Welcome back. Log in to your music library."}
         </p>
       </header>
 
       <div className={styles.card}>
-        <nav className={styles.tabNav} aria-label="Mode switcher">
-          <button
-            type="button"
-            className={`${styles.tabButton} ${!isSignUp ? styles.activeTab : ""}`}
-            onClick={() => setMode("login")}
-          >
-            Log In
-          </button>
-          <button
-            type="button"
-            className={`${styles.tabButton} ${isSignUp ? styles.activeTab : ""}`}
-            onClick={() => setMode("signup")}
-          >
-            Sign Up
-          </button>
-        </nav>
-
-        <form className={styles.form} onSubmit={handleSubmit}>
+        <form
+          className={styles.form}
+          onSubmit={handleSubmit}
+          aria-busy={auth.isPending}
+        >
+          {(formError || auth.restorationError) && (
+            <p className={styles.error} role="alert">
+              {formError || auth.restorationError.message}
+            </p>
+          )}
           {isSignUp && (
             <div className={styles.field}>
               <label htmlFor="auth-name" className={styles.label}>
                 Name
               </label>
               <div className={styles.inputWrapper}>
-                <span className={styles.inputIcon}>
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  >
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                    <circle cx="12" cy="7" r="4" />
-                  </svg>
-                </span>
                 <input
                   id="auth-name"
-                  type="text"
+                  required
+                  maxLength={100}
+                  autoComplete="name"
+                  disabled={auth.isPending}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Alex Carter"
-                  className={styles.input}
+                  placeholder="Your name"
+                  className={styles.nameInput}
                 />
               </div>
             </div>
           )}
-
           <div className={styles.field}>
             <label htmlFor="auth-email" className={styles.label}>
               Email
@@ -158,6 +154,10 @@ export default function AuthModal({
               <input
                 id="auth-email"
                 type="email"
+                required
+                maxLength={254}
+                autoComplete="email"
+                disabled={auth.isPending}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
@@ -187,9 +187,16 @@ export default function AuthModal({
               <input
                 id="auth-password"
                 type={showPassword ? "text" : "password"}
+                required
+                minLength={isSignUp ? 8 : 1}
+                maxLength={128}
+                autoComplete={isSignUp ? "new-password" : "current-password"}
+                disabled={auth.isPending}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={isSignUp ? "At least 6 characters" : "••••••••"}
+                placeholder={
+                  isSignUp ? "At least 8 characters" : "Your password"
+                }
                 className={styles.inputWithToggle}
               />
               <button
@@ -228,8 +235,12 @@ export default function AuthModal({
             </div>
           </div>
 
-          <button type="submit" className={styles.submitBtn}>
-            {isSignUp ? "Create account" : "Log In"}
+          <button
+            type="submit"
+            className={styles.submitBtn}
+            disabled={auth.isPending || auth.isLoading}
+          >
+            {submitLabel}
           </button>
         </form>
 
@@ -239,9 +250,19 @@ export default function AuthModal({
           type="button"
           onClick={handleDemoListener}
           className={styles.demoBtn}
+          disabled={auth.isPending || auth.isLoading}
         >
           Continue as demo listener
         </button>
+        <p className={styles.switchPrompt}>
+          {isSignUp ? "Already have an account? " : "Don't have an account? "}
+          <Link
+            to={isSignUp ? "/auth" : "/auth?mode=signup"}
+            state={returnState}
+          >
+            {isSignUp ? "Log In" : "Sign Up"}
+          </Link>
+        </p>
       </div>
     </div>
   );

@@ -1,13 +1,16 @@
 import PlaylistCard from "../PlaylistCard/PlaylistCard";
-import { mockPlaylists } from "../../../data/mockPlaylists";
 import styles from "./PlaylistList.module.css";
 
-export default function PlaylistList({ playlists = mockPlaylists }) {
+export default function PlaylistList({ playlists = [] }) {
   return (
     <ul className={styles.list}>
-      {playlists.map((pl) => (
-        <li key={pl.id}>
-          <PlaylistCard id={pl.id} title={pl.title} songCount={pl.songCount} />
+      {playlists.map((playlist) => (
+        <li key={playlist.id}>
+          <PlaylistCard
+            id={playlist.id}
+            title={playlist.title}
+            songCount={playlist.songCount}
+          />
         </li>
       ))}
     </ul>

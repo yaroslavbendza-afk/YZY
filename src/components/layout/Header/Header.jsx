@@ -1,4 +1,4 @@
-import { Link, NavLink, useMatch } from "react-router";
+import { Link, NavLink, useLocation, useMatch } from "react-router";
 import styles from "./Header.module.css";
 
 export default function Header({
@@ -9,6 +9,8 @@ export default function Header({
   onLogout,
 }) {
   const isSearchPage = Boolean(useMatch("/search"));
+  const location = useLocation();
+  const authState = location.pathname === "/auth" ? location.state : undefined;
   return (
     <header className={styles.header}>
       <nav className={styles.nav} aria-label="Main Navigation">
@@ -114,10 +116,14 @@ export default function Header({
               </div>
             ) : (
               <>
-                <Link to="/auth?mode=signup" className={styles.signUpBtn}>
+                <Link
+                  to="/auth?mode=signup"
+                  state={authState}
+                  className={styles.signUpBtn}
+                >
                   Sign Up
                 </Link>
-                <Link to="/auth" className={styles.logInBtn}>
+                <Link to="/auth" state={authState} className={styles.logInBtn}>
                   Log In
                 </Link>
               </>

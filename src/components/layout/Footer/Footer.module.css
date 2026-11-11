@@ -10,19 +10,21 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 24px;
+  gap: 24px;
   z-index: 50;
 }
 
 .leftGroup {
   display: flex;
   align-items: center;
-  gap: 14px;
-  width: 280px;
+  gap: 12px;
+  width: 250px;
+  min-width: 0;
 }
 
 .coverPlaceholder {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: var(--radius-sm);
   background-color: #141414;
   border: 1px solid #222222;
@@ -34,8 +36,8 @@
 }
 
 .coverImg {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: var(--radius-sm);
   object-fit: cover;
   flex-shrink: 0;
@@ -47,6 +49,7 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  flex: 1;
 }
 
 .trackTitle {
@@ -94,13 +97,15 @@
   align-items: center;
   gap: 6px;
   flex: 1;
-  max-width: 580px;
+  min-width: 0;
+  max-width: 520px;
 }
 
 .controls {
   display: flex;
   align-items: center;
   gap: 18px;
+  flex-shrink: 0;
 }
 
 .iconBtn {
@@ -112,6 +117,7 @@
   background: none;
   border: none;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .iconBtn:hover {
@@ -133,6 +139,7 @@
   justify-content: center;
   border: none;
   cursor: pointer;
+  flex-shrink: 0;
   transition: transform 0.15s ease;
 }
 
@@ -151,10 +158,12 @@
   font-size: 11px;
   color: var(--text-muted);
   min-width: 26px;
+  font-variant-numeric: tabular-nums;
 }
 
 .timeBarWrapper {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
 }
@@ -184,18 +193,55 @@
   background-color: #383838;
 }
 
+.timeRange:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 5px;
+}
+
+.timeRange::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: none;
+  border-radius: 50%;
+  background-color: var(--accent-white);
+}
+
 .rightGroup {
   display: flex;
   align-items: center;
   gap: 18px;
-  width: 260px;
+  width: 220px;
+  flex-shrink: 0;
   justify-content: flex-end;
+}
+
+.volumeRange {
+  width: 70px;
+  accent-color: var(--accent-white);
+}
+
+.likeBtn:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+@media (max-width: 1024px) {
+  .footer {
+    gap: 20px;
+  }
+  .leftGroup {
+    width: 200px;
+  }
+  .rightGroup {
+    width: 150px;
+    gap: 12px;
+  }
 }
 
 @media (max-width: 768px) {
   .footer {
     padding: 0 16px;
-    height: 72px;
+    gap: 16px;
   }
 
   .timeline {
@@ -203,13 +249,22 @@
   }
 
   .leftGroup {
-    width: auto;
-    max-width: 50%;
+    flex: 1;
+    width: 0;
+    gap: 10px;
+  }
+
+  .centerGroup {
+    flex: 0 0 auto;
   }
 
   .rightGroup {
     width: auto;
     gap: 12px;
+  }
+
+  .volumeRange {
+    display: none;
   }
 
   .controls {
@@ -217,12 +272,33 @@
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 600px) {
   .rightGroup {
     display: none;
   }
+}
 
+@media (max-width: 480px) {
+  .footer {
+    padding: 0 12px;
+    gap: 12px;
+  }
   .leftGroup {
-    max-width: 65%;
+    gap: 8px;
+  }
+  .coverImg,
+  .coverPlaceholder {
+    width: 36px;
+    height: 36px;
+  }
+  .trackTitle {
+    font-size: 12px;
+  }
+  .controls {
+    gap: 8px;
+  }
+  .playBtn {
+    width: 34px;
+    height: 34px;
   }
 }

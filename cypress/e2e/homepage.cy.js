@@ -50,9 +50,7 @@ describe("Playlist App - E2E Test Suite", () => {
     cy.get("header").contains("a", "Log In").click();
     cy.location("pathname").should("eq", "/auth");
     cy.contains("Log in to keep listening").should("exist");
-    cy.get("main").contains("button", "Sign Up").click();
-    cy.location("search").should("eq", "?mode=signup");
-    cy.contains("Create your YZY account").should("exist");
+    cy.get("main").contains("a", "Sign Up").should("be.visible");
     cy.contains("Continue as demo listener").click();
     cy.location("pathname").should("eq", "/");
     cy.get("header").should("contain", "Demo Listener");

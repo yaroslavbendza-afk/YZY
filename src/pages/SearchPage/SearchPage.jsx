@@ -1,5 +1,8 @@
-import TrackItem from "../../components/playlist/TrackItem/TrackItem";
+﻿import TrackItem from "../../components/playlist/TrackItem/TrackItem";
 import styles from "./SearchPage.module.css";
+import RequestState from "../../components/ui/RequestState/RequestState";
+import useTracks from "../../hooks/useTracks";
+import useDebouncedValue from "../../hooks/useDebouncedValue";
 
 const browseCategories = [
   {
@@ -10,11 +13,13 @@ const browseCategories = [
   {
     id: "c2",
     title: "Rap Anthems",
+    query: "Rap",
     color: "linear-gradient(135deg, #f59e0b, #b45309)",
   },
   {
     id: "c3",
     title: "Trap Nation",
+    query: "Trap",
     color: "linear-gradient(135deg, #8b5cf6, #5b21b6)",
   },
   {
@@ -22,149 +27,36 @@ const browseCategories = [
     title: "Classics",
     color: "linear-gradient(135deg, #10b981, #047857)",
   },
-  {
-    id: "c5",
-    title: "New Releases",
-    color: "linear-gradient(135deg, #06b6d4, #0e7490)",
-  },
-  {
-    id: "c6",
-    title: "Workout",
-    color: "linear-gradient(135deg, #ec4899, #be185d)",
-  },
-];
-
-const allSearchableTracks = [
-  {
-    id: "1",
-    index: "01",
-    title: "Guilt Trip",
-    artist: "Kanye West",
-    genre: "CLASSICS",
-    duration: "4:03",
-    imageSrc: "/assets/images/guilt-trip.jpg",
-  },
-  {
-    id: "2",
-    index: "02",
-    title: "Rockstar Made",
-    artist: "Playboi Carti",
-    genre: "RAP",
-    duration: "3:07",
-    imageSrc: "/assets/images/rockstar-made.jpg",
-  },
-  {
-    id: "3",
-    index: "03",
-    title: "Relevant",
-    artist: "Lil Uzi Vert",
-    genre: "TRAP",
-    duration: "2:02",
-    imageSrc: "/assets/images/relevant.jpg",
-  },
-  {
-    id: "4",
-    index: "04",
-    title: "RATHER LIE",
-    artist: "Playboi Carti",
-    genre: "RAP",
-    duration: "3:21",
-    imageSrc: "/assets/images/rather-lie.jpg",
-  },
-  {
-    id: "5",
-    index: "05",
-    title: "Flashing Lights",
-    artist: "Kanye West",
-    genre: "CLASSICS",
-    duration: "3:57",
-    imageSrc: "/assets/images/flashing-lights.jpg",
-  },
-  {
-    id: "6",
-    index: "06",
-    title: "You Broke My Heart",
-    artist: "Drake",
-    genre: "HIP-HOP",
-    duration: "2:56",
-    imageSrc: "/assets/images/you-broke-my-heart.jpg",
-  },
-  {
-    id: "r1",
-    index: "07",
-    title: "Houdini",
-    artist: "Eminem",
-    genre: "RAP",
-    duration: "3:47",
-    imageSrc: "/assets/images/houdini.jpg",
-  },
-  {
-    id: "r2",
-    index: "08",
-    title: "A Milli",
-    artist: "Lil Wayne",
-    genre: "CLASSICS",
-    duration: "3:41",
-    imageSrc: "/assets/images/a-milli.jpg",
-  },
-  {
-    id: "r3",
-    index: "09",
-    title: "FE!N",
-    artist: "Travis Scott ft. Playboi Carti",
-    genre: "TRAP",
-    duration: "3:11",
-    imageSrc: "/assets/images/fein.jpg",
-  },
-  {
-    id: "r4",
-    index: "10",
-    title: "Not Like Us",
-    artist: "Kendrick Lamar",
-    genre: "HIP-HOP",
-    duration: "4:34",
-    imageSrc: "/assets/images/not-like-us.jpg",
-  },
-  {
-    id: "r5",
-    index: "11",
-    title: "Like That",
-    artist: "Future & Metro Boomin",
-    genre: "TRAP",
-    duration: "4:27",
-    imageSrc: "/assets/images/like-that.jpg",
-  },
-  {
-    id: "r6",
-    index: "12",
-    title: "fukumean",
-    artist: "Gunna",
-    genre: "TRAP",
-    duration: "2:05",
-    imageSrc: "/assets/images/fukumean.jpg",
-  },
 ];
 
 export default function SearchPage({
   currentTrack = null,
+  queueTrackIds = [],
   isPlaying = false,
   onPlayTrack,
   searchQuery = "",
   onSearchChange,
+  likedTrackIds = [],
+  onToggleLike,
+  onAddToPlaylist,
+  isPending,
 }) {
   const activeQuery = searchQuery;
+  const debouncedQuery = useDebouncedValue(activeQuery, 250);
+  const {
+    tracks: results,
+    isLoading,
+    error,
+    refetch,
+  } = useTracks({ query: debouncedQuery });
+  const isSearching = isLoading || debouncedQuery !== activeQuery;
+  const isResultsQueue =
+    results.length === queueTrackIds.length &&
+    results.every((track, index) => track.id === queueTrackIds[index]);
 
   const handleQueryChange = (val) => {
     if (onSearchChange) onSearchChange(val);
   };
-
-  const results = allSearchableTracks.filter(
-    (t) =>
-      !activeQuery ||
-      t.title.toLowerCase().includes(activeQuery.toLowerCase()) ||
-      t.artist.toLowerCase().includes(activeQuery.toLowerCase()) ||
-      t.genre.toLowerCase().includes(activeQuery.toLowerCase()),
-  );
 
   return (
     <main className={styles.page}>
@@ -211,21 +103,33 @@ export default function SearchPage({
             Results for &quot;{activeQuery}&quot; ({results.length})
           </h2>
 
-          {results.length > 0 ? (
+          {isSearching || error ? (
+            <RequestState
+              isLoading={isSearching}
+              error={error}
+              onRetry={refetch}
+            />
+          ) : results.length > 0 ? (
             <div className={styles.resultsList}>
-              {results.map((t) => (
+              {results.map((track) => (
                 <TrackItem
-                  key={t.id}
-                  trackIndex={t.index}
-                  title={t.title}
-                  artist={t.artist}
-                  genre={t.genre}
-                  duration={t.duration}
-                  imageSrc={t.imageSrc}
+                  key={track.id}
+                  trackIndex={track.index}
+                  title={track.title}
+                  artist={track.artist}
+                  genre={track.genre}
+                  duration={track.duration}
+                  imageSrc={track.imageSrc}
                   viewMode="list"
-                  isActive={currentTrack?.id === t.id}
-                  isPlaying={isPlaying && currentTrack?.id === t.id}
-                  onSelect={() => onPlayTrack && onPlayTrack(t)}
+                  isActive={currentTrack?.id === track.id}
+                  isPlaying={
+                    isPlaying && isResultsQueue && currentTrack?.id === track.id
+                  }
+                  onSelect={() => onPlayTrack && onPlayTrack(track, results)}
+                  isLiked={likedTrackIds.includes(track.id)}
+                  onToggleLike={() => onToggleLike(track)}
+                  onAddToPlaylist={() => onAddToPlaylist(track)}
+                  isPending={isPending}
                 />
               ))}
             </div>
@@ -243,22 +147,24 @@ export default function SearchPage({
         >
           <h2 className={styles.sectionTitle}>Browse All</h2>
           <div className={styles.browseGrid}>
-            {browseCategories.map((c) => (
+            {browseCategories.map((category) => (
               <div
-                key={c.id}
+                key={category.id}
                 className={styles.browseCard}
-                style={{ background: c.color }}
-                onClick={() => handleQueryChange(c.title)}
+                style={{ background: category.color }}
+                onClick={() =>
+                  handleQueryChange(category.query || category.title)
+                }
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    handleQueryChange(c.title);
+                    handleQueryChange(category.query || category.title);
                   }
                 }}
               >
-                <h3 className={styles.browseCardTitle}>{c.title}</h3>
+                <h3 className={styles.browseCardTitle}>{category.title}</h3>
               </div>
             ))}
           </div>
