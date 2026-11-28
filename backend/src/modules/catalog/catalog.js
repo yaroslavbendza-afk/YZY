@@ -1,4 +1,23 @@
-﻿export const tracks = [
+import { separatedStemNames } from "../../../../shared/stemConfig.js";
+import { ApiError } from "../../http/errors.js";
+
+const edenAudio = "/assets/audio/eden-bby";
+
+export const tracks = [
+  {
+    id: "eden-bby",
+    index: "01",
+    title: "EDEN BBY",
+    artist: "Playboi Carti",
+    genre: "HIP-HOP",
+    duration: "3:56",
+    durationSeconds: 236.094693877551,
+    imageSrc: `${edenAudio}/cover.jpg`,
+    audioSrc: `${edenAudio}/original.mp3`,
+    stems: Object.fromEntries(
+      separatedStemNames.map((name) => [name, `${edenAudio}/${name}.mp3`]),
+    ),
+  },
   {
     id: "1",
     index: "01",
@@ -137,3 +156,13 @@ export const curatedPlaylists = selections.map(
     imageSrc: tracks.find((track) => track.id === trackIds[0]).imageSrc,
   }),
 );
+
+export function requireTrack(trackId) {
+  const track = tracks.find((item) => item.id === trackId);
+  if (!track) throw new ApiError(404, "Track not found.");
+  return track;
+}
+
+export function availableTrackIds(trackIds) {
+  return trackIds.filter((id) => tracks.some((track) => track.id === id));
+}

@@ -4,7 +4,11 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
-import { createApiServer } from "./api.js";
+import { writeFile } from "node:fs/promises";
+import { setTimeout } from "node:timers/promises";
+import { separatedStemNames } from "../../shared/stemConfig.js";
+import { createApiServer } from "../src/app.js";
+import { createStemJobs } from "../src/modules/stems/jobs.js";
 
 const fixtures = [];
 afterEach(async () => {
@@ -16,10 +20,11 @@ afterEach(async () => {
   }
 });
 
-async function fixture() {
+async function fixture({ initialData, ...options } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "yzy-api-test-"));
   const dataFile = join(directory, "db.json");
-  const server = createApiServer({ dataFile });
+  if (initialData) await writeFile(dataFile, JSON.stringify(initialData));
+  const server = createApiServer({ dataFile, ...options });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -56,21 +61,88 @@ async function login(client, email = "listener@yzy.music") {
   });
 }
 
+test("stem uploads are processed one at a time and WAV output belongs to the account", async () => {
+  const sample = readFileSync(
+    new URL("../../public/assets/audio/night-drive/drums.wav", import.meta.url),
+  );
+  const gate = Promise.withResolvers();
+  const stemJobs = createStemJobs({
+    async run(input, directory, signal, onProgress) {
+      onProgress(50);
+      await Promise.race([gate.promise, once(signal, "abort")]);
+      signal.throwIfAborted();
+      assert(readFileSync(input).equals(sample));
+      await Promise.all(
+        separatedStemNames.map((name) =>
+          writeFile(join(directory, `${name}.wav`), sample),
+        ),
+      );
+      return { seconds: 16 };
+    },
+  });
+  const { baseUrl, client } = await fixture({ stemJobs });
+  const owner = client();
+  const other = client();
+  await login(owner);
+  await login(other, "second@yzy.music");
+  const upload = (type, body) =>
+    fetch(`${baseUrl}/api/stems/jobs?title=New+track`, {
+      method: "POST",
+      headers: { cookie: owner.cookie(), "Content-Type": type },
+      body,
+    });
+  assert.equal((await client().request("/stems/jobs")).status, 401);
+  assert.equal((await upload("application/json", "{}")).status, 415);
+  assert.equal((await upload("audio/mpeg", sample)).status, 400);
+  const response = await upload("audio/wav", sample);
+  assert.equal(response.status, 202);
+  const { job } = await response.json();
+  const jobPath = `/stems/jobs/${job.id}`;
+  assert.equal(job.status, "processing");
+  assert.equal(response.headers.get("location"), `/api${jobPath}`);
+  assert.deepEqual((await other.request("/stems/jobs")).data.jobs, []);
+  assert.equal((await other.request(jobPath)).status, 404);
+  assert.equal((await upload("audio/wav", sample)).status, 409);
+  gate.resolve();
+  let result = job;
+  for (let count = 0; count < 50 && result.status === "processing"; count++) {
+    await setTimeout(10);
+    result = (await owner.request(jobPath)).data.job;
+  }
+  assert.equal(result.status, "ready");
+  assert.equal(result.progress, 100);
+  assert.deepEqual(Object.keys(result.track.stems), separatedStemNames);
+  const url = `${baseUrl}${result.track.stems.vocals}`;
+  assert.equal(
+    (await fetch(url, { headers: { cookie: other.cookie() } })).status,
+    404,
+  );
+  const audio = await fetch(url, { headers: { cookie: owner.cookie() } });
+  assert.equal(audio.status, 200);
+  assert.equal(audio.headers.get("content-type"), "audio/wav");
+  assert(Buffer.from(await audio.arrayBuffer()).equals(sample));
+});
+
 test("catalog supports combined search and genre filters; playlist counts match tracks", async () => {
   const { client } = await fixture();
   const guest = client();
   const all = await guest.request("/tracks");
   assert.equal(all.status, 200);
-  assert.equal(all.data.tracks.length, 12);
-  const search = await guest.request("/tracks?q=KANYE&genre=classics");
+  assert.equal(all.data.tracks.length, 13);
+  const [eden] = all.data.tracks;
+  assert.equal(eden.audioSrc, "/assets/audio/eden-bby/original.mp3");
+  assert.deepEqual(Object.keys(eden.stems), separatedStemNames);
+  const search = await guest.request("/tracks?q=carti&genre=hip-hop");
   assert.deepEqual(
     search.data.tracks.map((track) => track.title),
-    ["Guilt Trip", "Flashing Lights"],
+    ["EDEN BBY"],
   );
-  assert.equal(
-    (await guest.request("/tracks?q=not-in-catalog")).data.tracks.length,
-    0,
-  );
+  const demoResults = (await guest.request("/tracks?q=guilt%20trip")).data
+    .tracks;
+  assert.equal(demoResults.length, 1);
+  assert.equal(demoResults[0].title, "Guilt Trip");
+  assert.equal(demoResults[0].audioSrc, undefined);
+  assert.equal(demoResults[0].stems, undefined);
   const { data } = await guest.request("/playlists");
   assert.equal(data.playlists.length, 6);
   for (const playlist of data.playlists) {
@@ -82,6 +154,41 @@ test("catalog supports combined search and genre filters; playlist counts match 
       ),
     );
   }
+});
+
+test("existing playlists and likes only show tracks still in the catalog", async () => {
+  const ownerId = "demo-listener";
+  const originalIds = ["1", "eden-bby", "night-drive"];
+  const { client, dataFile } = await fixture({
+    initialData: {
+      likes: { [ownerId]: originalIds },
+      playlists: [
+        {
+          id: "existing-playlist",
+          ownerId,
+          title: "Saved tracks",
+          trackIds: originalIds,
+        },
+      ],
+    },
+  });
+  const owner = client();
+  await login(owner);
+  const { data } = await owner.request("/playlists");
+  const saved = data.playlists.find(
+    (playlist) => playlist.id === "existing-playlist",
+  );
+  assert.deepEqual(saved.trackIds, ["1", "eden-bby"]);
+  assert.equal(saved.songCount, 2);
+  assert.equal(saved.imageSrc, "/assets/images/guilt-trip.jpg");
+  assert.deepEqual((await owner.request("/likes")).data.likedTrackIds, [
+    "1",
+    "eden-bby",
+  ]);
+  assert.deepEqual(
+    JSON.parse(readFileSync(dataFile, "utf8")).playlists[0].trackIds,
+    originalIds,
+  );
 });
 
 test("fixed test account login restores the user and logout clears the browser cookie", async () => {
@@ -99,7 +206,7 @@ test("fixed test account login restores the user and logout clears the browser c
   assert.equal(response.data.user.name, "Demo Listener");
   assert.equal(response.data.user.email, "listener@yzy.music");
   assert.match(response.headers.get("set-cookie"), /HttpOnly; SameSite=Strict/);
-  assert.match(listener.cookie(), /^yzy_mock_user=demo-listener$/);
+  assert.match(listener.cookie(), /^yzy_session=[a-f0-9]{64}$/);
   assert.equal(
     (await listener.request("/auth/me")).data.user.id,
     response.data.user.id,
@@ -108,13 +215,15 @@ test("fixed test account login restores the user and logout clears the browser c
     (await client().request("/playlists", { method: "POST" })).status,
     401,
   );
+  const previousCookie = listener.cookie();
   const logout = await listener.request("/auth/logout", { method: "POST" });
   assert.equal(logout.status, 204);
   assert.match(logout.headers.get("set-cookie"), /Max-Age=0/);
   assert.equal((await listener.request("/auth/me")).status, 401);
+  assert.equal((await client(previousCookie).request("/auth/me")).status, 401);
 });
 
-test("mock login rejects incorrect credentials and invalid cookies", async () => {
+test("login rejects incorrect credentials and invalid cookies", async () => {
   const { client } = await fixture();
   const listener = client();
   assert.equal(
@@ -141,7 +250,7 @@ test("mock login rejects incorrect credentials and invalid cookies", async () =>
     401,
   );
   assert.equal(
-    (await client("yzy_mock_user=missing").request("/auth/me")).status,
+    (await client(`yzy_session=${"0".repeat(64)}`).request("/auth/me")).status,
     401,
   );
 });
@@ -179,20 +288,23 @@ test("own playlists support create, rename, idempotent tracks, removal and delet
   );
   await listener.request(`${path}/tracks`, {
     method: "POST",
-    body: { trackId: "1" },
+    body: { trackId: "eden-bby" },
   });
   const twice = await listener.request(`${path}/tracks`, {
     method: "POST",
-    body: { trackId: "1" },
+    body: { trackId: "eden-bby" },
   });
-  assert.deepEqual(twice.data.playlist.trackIds, ["1"]);
+  assert.deepEqual(twice.data.playlist.trackIds, ["eden-bby"]);
   assert.equal(twice.data.playlist.songCount, 1);
-  assert.match(twice.data.playlist.imageSrc, /guilt-trip/);
+  assert.equal(
+    twice.data.playlist.imageSrc,
+    "/assets/audio/eden-bby/cover.jpg",
+  );
   assert.deepEqual(
     JSON.parse(readFileSync(dataFile, "utf8")).playlists[0].trackIds,
-    ["1"],
+    ["eden-bby"],
   );
-  const removed = await listener.request(`${path}/tracks/1`, {
+  const removed = await listener.request(`${path}/tracks/eden-bby`, {
     method: "DELETE",
   });
   assert.equal(removed.data.playlist.songCount, 0);
@@ -238,7 +350,7 @@ test("private playlists and likes are isolated between accounts; curated playlis
     (
       await sam.request(`${path}/tracks`, {
         method: "POST",
-        body: { trackId: "1" },
+        body: { trackId: "eden-bby" },
       })
     ).status,
     403,
@@ -253,15 +365,18 @@ test("private playlists and likes are isolated between accounts; curated playlis
     ).status,
     403,
   );
-  await alex.request("/likes", { method: "POST", body: { trackId: "r1" } });
+  await alex.request("/likes", {
+    method: "POST",
+    body: { trackId: "eden-bby" },
+  });
   const repeated = await alex.request("/likes", {
     method: "POST",
-    body: { trackId: "r1" },
+    body: { trackId: "eden-bby" },
   });
-  assert.deepEqual(repeated.data.likedTrackIds, ["r1"]);
+  assert.deepEqual(repeated.data.likedTrackIds, ["eden-bby"]);
   assert.deepEqual((await sam.request("/likes")).data.likedTrackIds, []);
   assert.equal((await client().request("/likes")).status, 401);
-  const removed = await alex.request("/likes/r1", { method: "DELETE" });
+  const removed = await alex.request("/likes/eden-bby", { method: "DELETE" });
   assert.deepEqual(removed.data.likedTrackIds, []);
 });
 
@@ -273,7 +388,10 @@ test("data survives a new API instance; demo login and cross-origin protection w
     method: "POST",
     body: { title: "Persistent" },
   });
-  await alex.request("/likes", { method: "POST", body: { trackId: "5" } });
+  await alex.request("/likes", {
+    method: "POST",
+    body: { trackId: "eden-bby" },
+  });
   const restored = createApiServer({ dataFile: first.dataFile });
   restored.listen(0, "127.0.0.1");
   await once(restored, "listening");
@@ -291,7 +409,7 @@ test("data survives a new API instance; demo login and cross-origin protection w
     const likes = await fetch(`${baseUrl}/likes`, { headers: { cookie } }).then(
       (response) => response.json(),
     );
-    assert.deepEqual(likes.likedTrackIds, ["5"]);
+    assert.deepEqual(likes.likedTrackIds, ["eden-bby"]);
   } finally {
     await new Promise((resolve) => restored.close(resolve));
   }
@@ -471,12 +589,15 @@ test("creating a playlist with a song is atomic and validates before saving", as
   await login(listener);
   const created = await listener.request("/playlists", {
     method: "POST",
-    body: { trackId: "1" },
+    body: { trackId: "eden-bby" },
   });
   assert.equal(created.status, 201);
-  assert.deepEqual(created.data.playlist.trackIds, ["1"]);
+  assert.deepEqual(created.data.playlist.trackIds, ["eden-bby"]);
   assert.equal(created.data.playlist.songCount, 1);
-  assert.match(created.data.playlist.imageSrc, /guilt-trip/);
+  assert.equal(
+    created.data.playlist.imageSrc,
+    "/assets/audio/eden-bby/cover.jpg",
+  );
   const invalid = await listener.request("/playlists", {
     method: "POST",
     body: { trackId: "missing" },

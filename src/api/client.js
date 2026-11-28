@@ -9,7 +9,13 @@ export class ApiError extends Error {
 }
 
 export async function apiRequest(path, options = {}) {
-  const { body, signal, method = "GET", suppressAuthEvent = false } = options;
+  const {
+    body,
+    signal,
+    method = "GET",
+    suppressAuthEvent = false,
+    contentType = "application/json",
+  } = options;
   const settings = {
     method,
     signal,
@@ -18,8 +24,9 @@ export async function apiRequest(path, options = {}) {
   };
 
   if (body !== undefined) {
-    settings.headers["Content-Type"] = "application/json";
-    settings.body = JSON.stringify(body);
+    settings.headers["Content-Type"] = contentType;
+    settings.body =
+      contentType === "application/json" ? JSON.stringify(body) : body;
   }
 
   let response;

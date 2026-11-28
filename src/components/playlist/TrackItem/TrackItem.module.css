@@ -131,6 +131,11 @@
   background-color: #141414;
 }
 
+.gridCard[data-playable="false"],
+.listRow[data-playable="false"] {
+  cursor: default;
+}
+
 .listRowActive {
   background-color: #181818;
 }

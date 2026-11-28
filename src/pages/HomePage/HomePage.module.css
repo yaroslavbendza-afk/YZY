@@ -31,22 +31,6 @@
   min-width: 0;
 }
 
-.featuredBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: #d4d4d8;
-  border: 1px solid #333336;
-  background: #ffffff06;
-  padding: 5px 10px;
-  border-radius: var(--radius-full);
-  width: fit-content;
-}
-
 .featuredTitle {
   font-size: clamp(36px, 4.2vw, 60px);
   font-weight: 700;
@@ -64,7 +48,8 @@
 .featuredActions {
   display: flex;
   align-items: center;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   margin-top: 8px;
 }
 
@@ -90,33 +75,17 @@
   transform: translateY(-1px);
 }
 
-.heartBtn {
-  width: 40px;
-  height: 40px;
+.stemButton {
+  padding: 10px 16px;
+  border: 1px solid #53623b;
   border-radius: var(--radius-full);
-  border: 1px solid #2e2e33;
-  background-color: transparent;
-  color: var(--text-secondary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.2s ease;
+  background: #242c1c;
+  color: #e6f8c1;
+  font-weight: 700;
 }
 
-.heartBtn:hover {
-  color: var(--text-primary);
-  border-color: #52525b;
-}
-
-.heartBtnActive {
-  color: #ef4444;
-  border-color: #ef4444;
-}
-
-.trackDuration {
-  font-size: 13px;
-  color: var(--text-muted);
+.stemButton:hover {
+  background: #323d25;
 }
 
 .featuredCoverWrapper {
@@ -248,6 +217,18 @@
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text-primary);
+}
+
+.stemStudioLink {
+  align-self: flex-start;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.stemStudioLink:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
 }
 
 .counterBadge {

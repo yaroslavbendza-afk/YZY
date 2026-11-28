@@ -8,12 +8,8 @@ export const secondAccount = {
   password: "demo1234",
 };
 
-export function loginMockAccount(account = firstAccount) {
-  return cy.request("POST", "/api/auth/login", account);
-}
-
-export function prepareMockAccount(account = firstAccount) {
-  loginMockAccount(account);
+export function prepareDemoAccount(account = firstAccount) {
+  cy.request("POST", "/api/auth/login", account);
   cy.request("/api/playlists").then(({ body }) => {
     body.playlists
       .filter((playlist) => playlist.editable)

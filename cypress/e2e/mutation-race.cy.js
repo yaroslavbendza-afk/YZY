@@ -1,10 +1,10 @@
-import { prepareMockAccount, secondAccount } from "./mock-account";
+import { prepareDemoAccount, secondAccount } from "./demo-account";
 
 describe("Account changes during mutations", () => {
   it("ignores a playlist creation completed after logout and permits a new account mutation", () => {
     cy.clearCookies();
-    prepareMockAccount(secondAccount);
-    prepareMockAccount();
+    prepareDemoAccount(secondAccount);
+    prepareDemoAccount();
     let creationProcessed = false;
     cy.intercept("POST", "/api/playlists", (request) => {
       request.continue((response) => {

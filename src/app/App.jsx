@@ -20,6 +20,7 @@ import LibraryPage from "../pages/LibraryPage/LibraryPage";
 import AuthPage from "../pages/AuthPage/AuthPage";
 import NotFoundPage from "../pages/NotFoundPage/NotFoundPage";
 import ProfilePage from "../pages/ProfilePage/ProfilePage";
+import StemStudio from "../pages/StemStudio/StemStudio";
 import ProtectedRoute from "../components/auth/ProtectedRoute/ProtectedRoute";
 import useAuth from "../hooks/useAuth";
 import useTracks from "../hooks/useTracks";
@@ -38,7 +39,7 @@ export default function App() {
   const catalog = useTracks();
   const library = usePlaylists(auth.user?.id);
   const likes = useLikes(auth.user?.id);
-  const player = usePlayer(catalog.tracks);
+  const player = usePlayer(catalog.tracks, auth.user?.id);
   const [isSoundbarOpen, setIsSoundbarOpen] = useState(false);
   const [trackToAdd, setTrackToAdd] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -128,6 +129,13 @@ export default function App() {
     navigate(destination, { replace: true });
   };
 
+  function openStemPlayer(track, queue = [track]) {
+    if (player.currentTrack?.id !== track.id || !player.isPlaying) {
+      player.playTrack(track, queue);
+    }
+    setIsSoundbarOpen(true);
+  }
+
   const trackProps = {
     tracks: catalog.tracks,
     currentTrack: player.currentTrack,
@@ -187,7 +195,13 @@ export default function App() {
           <Routes>
             <Route
               path="/"
-              element={<HomePage {...trackProps} {...catalogState} />}
+              element={
+                <HomePage
+                  {...trackProps}
+                  {...catalogState}
+                  onOpenStemPlayer={openStemPlayer}
+                />
+              }
             />
             <Route
               path="/search"
@@ -259,6 +273,12 @@ export default function App() {
                   />
                 }
               />
+              <Route
+                path="/stems"
+                element={
+                  <StemStudio key={auth.user?.id} onPlay={openStemPlayer} />
+                }
+              />
             </Route>
             <Route path="/auth" element={<AuthPage onLogin={handleLogin} />} />
             <Route path="*" element={<NotFoundPage />} />
@@ -268,6 +288,8 @@ export default function App() {
       <Footer
         currentTrack={player.currentTrack}
         isPlaying={player.isPlaying}
+        audioStatus={player.audioStatus}
+        audioMode={player.audioMode}
         onTogglePlay={player.togglePlay}
         onPrevTrack={player.previousTrack}
         onNextTrack={player.nextTrack}
@@ -292,6 +314,18 @@ export default function App() {
         onClose={() => setIsSoundbarOpen(false)}
         currentTrack={player.currentTrack}
         isPlaying={player.isPlaying}
+        audioStatus={player.audioStatus}
+        audioMode={player.audioMode}
+        waveforms={player.waveforms}
+        progress={player.progress}
+        onProgressChange={player.setProgress}
+        onTogglePlay={player.togglePlay}
+        onAudioModeChange={player.setAudioMode}
+        mix={player.stemMix}
+        onStemLevel={player.setStemLevel}
+        onStemMute={player.toggleStemMute}
+        onStemSolo={player.toggleStemSolo}
+        onResetMix={player.resetMix}
         speed={player.speed}
         onSpeedChange={player.setSpeed}
       />

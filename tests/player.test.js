@@ -15,11 +15,20 @@ const catalog = [
   { id: "one", duration: "0:10" },
   { id: "two", duration: "0:20" },
   { id: "three", duration: "0:30" },
-];
+].map((track) => ({ ...track, audioSrc: `/audio/${track.id}.wav` }));
 
 function play(track = catalog[0], queue = catalog, state = initialState) {
   return playSong(state, track, queue);
 }
+
+test("catalog placeholders neither start playback nor enter the queue", () => {
+  const placeholder = { id: "placeholder", duration: "3:00" };
+  const tracks = [placeholder, ...catalog];
+  assert.equal(play(placeholder, tracks), initialState);
+  const state = togglePlayback(initialState, tracks);
+  assert.equal(state.currentTrack, catalog[0]);
+  assert.deepEqual(state.queue, catalog);
+});
 
 test("a selected playlist uses its own ordered queue", () => {
   const queue = [catalog[2], catalog[0]];
