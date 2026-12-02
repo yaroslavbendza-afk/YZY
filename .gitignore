@@ -13,6 +13,8 @@ backend/data/
 server/data/
 cypress/screenshots
 cypress/videos
+coverage/
+.nyc_output/
 *.local
 
 .tmp/
