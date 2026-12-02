@@ -1,0 +1,7 @@
+{
+  "all": true,
+  "include": ["src/**/*.jsx"],
+  "exclude": ["src/app/main.jsx"],
+  "extension": [".jsx"],
+  "reporter": ["html", "text-summary", "json-summary"]
+}
