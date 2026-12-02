@@ -10,11 +10,12 @@ export default function SoundbarDrawer({
   onClose,
   currentTrack = null,
   isPlaying = false,
+  speed = 1,
+  onSpeedChange,
 }) {
   const [mids, setMids] = useState(50);
   const [bass, setBass] = useState(50);
   const [highs, setHighs] = useState(50);
-  const [speed, setSpeed] = useState(1);
 
   if (!isOpen) return null;
 
@@ -22,7 +23,7 @@ export default function SoundbarDrawer({
     setMids(50);
     setBass(50);
     setHighs(50);
-    setSpeed(1);
+    onSpeedChange?.(1);
   };
 
   return (
@@ -49,7 +50,7 @@ export default function SoundbarDrawer({
               </svg>
             </div>
             <div>
-              <span className={styles.brandLabel}>UZY</span>
+              <span className={styles.brandLabel}>YZY</span>
               <h3 className={styles.title}>Soundbar</h3>
             </div>
           </div>
@@ -78,7 +79,7 @@ export default function SoundbarDrawer({
           <div className={styles.previewStatus}>
             <span>
               {isPlaying && currentTrack
-                ? `${currentTrack.title} · Live`
+                ? `${currentTrack.title} · Preview`
                 : "No track playing"}
             </span>
             <span
@@ -92,7 +93,11 @@ export default function SoundbarDrawer({
               <span
                 key={i}
                 className={styles.waveBar}
-                style={{ height: `${h}%` }}
+                style={{
+                  height: `${Math.min(100, h * ((i < 6 ? bass : i < 13 ? mids : highs) / 100 + 0.5))}%`,
+                  animationDuration: `${1.2 / speed}s`,
+                  animationDelay: `${i * -0.07}s`,
+                }}
               />
             ))}
           </div>
@@ -209,7 +214,7 @@ export default function SoundbarDrawer({
               min="50"
               max="200"
               value={Math.round(speed * 100)}
-              onChange={(e) => setSpeed(Number(e.target.value) / 100)}
+              onChange={(e) => onSpeedChange?.(Number(e.target.value) / 100)}
               className={styles.rangeInput}
             />
           </div>
@@ -235,7 +240,7 @@ export default function SoundbarDrawer({
             Reset
           </button>
           <p className={styles.footerNote}>
-            Speed alters playback pace. Tone bands shape the live visualizer.
+            Speed changes the preview timer. Tone bands shape this visualizer.
           </p>
         </footer>
       </aside>

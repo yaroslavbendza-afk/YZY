@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Route,
   Routes,
@@ -11,6 +11,8 @@ import Header from "../components/layout/Header/Header";
 import Sidebar from "../components/layout/Sidebar/Sidebar";
 import Footer from "../components/layout/Footer/Footer";
 import SoundbarDrawer from "../components/soundbar/SoundbarDrawer/SoundbarDrawer";
+import PlaylistPicker from "../components/playlist/PlaylistPicker/PlaylistPicker";
+import RequestState from "../components/ui/RequestState/RequestState";
 import HomePage from "../pages/HomePage/HomePage";
 import SearchPage from "../pages/SearchPage/SearchPage";
 import PlaylistPage from "../pages/PlaylistPage/PlaylistPage";
@@ -19,119 +21,12 @@ import AuthPage from "../pages/AuthPage/AuthPage";
 import NotFoundPage from "../pages/NotFoundPage/NotFoundPage";
 import ProfilePage from "../pages/ProfilePage/ProfilePage";
 import ProtectedRoute from "../components/auth/ProtectedRoute/ProtectedRoute";
-import { mockPlaylists } from "../data/mockPlaylists";
+import useAuth from "../hooks/useAuth";
+import useTracks from "../hooks/useTracks";
+import usePlaylists from "../hooks/usePlaylists";
+import useLikes from "../hooks/useLikes";
+import usePlayer from "../hooks/usePlayer";
 import styles from "./App.module.css";
-
-const allTracksList = [
-  {
-    id: "1",
-    index: "01",
-    title: "Guilt Trip",
-    artist: "Kanye West",
-    genre: "CLASSICS",
-    duration: "4:03",
-    imageSrc: "/assets/images/guilt-trip.jpg",
-  },
-  {
-    id: "2",
-    index: "02",
-    title: "Rockstar Made",
-    artist: "Playboi Carti",
-    genre: "RAP",
-    duration: "3:07",
-    imageSrc: "/assets/images/rockstar-made.jpg",
-  },
-  {
-    id: "3",
-    index: "03",
-    title: "Relevant",
-    artist: "Lil Uzi Vert",
-    genre: "TRAP",
-    duration: "2:02",
-    imageSrc: "/assets/images/relevant.jpg",
-  },
-  {
-    id: "4",
-    index: "04",
-    title: "RATHER LIE",
-    artist: "Playboi Carti",
-    genre: "RAP",
-    duration: "3:21",
-    imageSrc: "/assets/images/rather-lie.jpg",
-  },
-  {
-    id: "5",
-    index: "05",
-    title: "Flashing Lights",
-    artist: "Kanye West",
-    genre: "CLASSICS",
-    duration: "3:57",
-    imageSrc: "/assets/images/flashing-lights.jpg",
-  },
-  {
-    id: "6",
-    index: "06",
-    title: "You Broke My Heart",
-    artist: "Drake",
-    genre: "HIP-HOP",
-    duration: "2:56",
-    imageSrc: "/assets/images/you-broke-my-heart.jpg",
-  },
-  {
-    id: "r1",
-    index: "01",
-    title: "Houdini",
-    artist: "Eminem",
-    genre: "RAP",
-    duration: "3:47",
-    imageSrc: "/assets/images/houdini.jpg",
-  },
-  {
-    id: "r2",
-    index: "02",
-    title: "A Milli",
-    artist: "Lil Wayne",
-    genre: "CLASSICS",
-    duration: "3:41",
-    imageSrc: "/assets/images/a-milli.jpg",
-  },
-  {
-    id: "r3",
-    index: "03",
-    title: "FE!N",
-    artist: "Travis Scott ft. Playboi Carti",
-    genre: "TRAP",
-    duration: "3:11",
-    imageSrc: "/assets/images/fein.jpg",
-  },
-  {
-    id: "r4",
-    index: "04",
-    title: "Not Like Us",
-    artist: "Kendrick Lamar",
-    genre: "HIP-HOP",
-    duration: "4:34",
-    imageSrc: "/assets/images/not-like-us.jpg",
-  },
-  {
-    id: "r5",
-    index: "05",
-    title: "Like That",
-    artist: "Future & Metro Boomin",
-    genre: "TRAP",
-    duration: "4:27",
-    imageSrc: "/assets/images/like-that.jpg",
-  },
-  {
-    id: "r6",
-    index: "06",
-    title: "fukumean",
-    artist: "Gunna",
-    genre: "TRAP",
-    duration: "2:05",
-    imageSrc: "/assets/images/fukumean.jpg",
-  },
-];
 
 export default function App() {
   const navigate = useNavigate();
@@ -139,67 +34,39 @@ export default function App() {
   const isSearchPage = Boolean(useMatch("/search"));
   const [searchParams] = useSearchParams();
   const searchQuery = isSearchPage ? searchParams.get("q") || "" : "";
-  const [playlists, setPlaylists] = useState(() => {
-    try {
-      const saved = JSON.parse(
-        localStorage.getItem("yzy.customPlaylists") || "[]",
-      );
-      const custom = Array.isArray(saved)
-        ? saved.filter(
-            (playlist) =>
-              typeof playlist?.id === "string" &&
-              playlist.id.startsWith("custom-") &&
-              typeof playlist.title === "string" &&
-              playlist.songCount === 0,
-          )
-        : [];
-      return [...mockPlaylists, ...custom];
-    } catch {
-      return mockPlaylists;
-    }
-  });
-  const [currentTrack, setCurrentTrack] = useState(null);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const auth = useAuth();
+  const catalog = useTracks();
+  const library = usePlaylists(auth.user?.id);
+  const likes = useLikes(auth.user?.id);
+  const player = usePlayer(catalog.tracks);
   const [isSoundbarOpen, setIsSoundbarOpen] = useState(false);
-  const [userProfile, setUserProfile] = useState(() => {
+  const [trackToAdd, setTrackToAdd] = useState(null);
+  const [notice, setNotice] = useState(null);
+  const ownPlaylists = auth.user
+    ? library.playlists.filter((playlist) => playlist.editable)
+    : [];
+
+  const requireLogin = () => {
+    if (auth.user) return true;
+    navigate("/auth", { state: { from: location } });
+    return false;
+  };
+
+  const runAction = async (action) => {
+    setNotice(null);
     try {
-      const saved = JSON.parse(
-        sessionStorage.getItem("yzy.demoProfile") || "null",
-      );
-      return typeof saved?.name === "string" &&
-        saved.name.trim() &&
-        typeof saved.email === "string" &&
-        saved.email.trim()
-        ? { name: saved.name, email: saved.email }
-        : null;
-    } catch {
+      return await action();
+    } catch (error) {
+      if (error.name === "AbortError") return null;
+      setNotice({ message: error.message, isError: true });
       return null;
     }
-  });
-  const isLoggedIn = Boolean(userProfile);
+  };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        "yzy.customPlaylists",
-        JSON.stringify(
-          playlists.filter((playlist) => playlist.id.startsWith("custom-")),
-        ),
-      );
-    } catch {
-      return;
-    }
-  }, [playlists]);
-
-  const handleCreatePlaylist = () => {
-    const playlist = {
-      id: `custom-${crypto.randomUUID()}`,
-      title: `My Playlist #${playlists.filter((item) => item.id.startsWith("custom-")).length + 3}`,
-      songCount: 0,
-      imageSrc: "/assets/images/guilt-trip.jpg",
-    };
-    setPlaylists((previous) => [...previous, playlist]);
-    navigate(`/playlist/${playlist.id}`);
+  const handleCreatePlaylist = async () => {
+    if (!requireLogin()) return;
+    const playlist = await runAction(() => library.createPlaylist());
+    if (playlist) navigate(`/playlist/${playlist.id}`);
   };
 
   const handleSearchChange = (query) => {
@@ -212,76 +79,72 @@ export default function App() {
     );
   };
 
-  const handleLogin = (profile) => {
-    setUserProfile(profile);
-    try {
-      sessionStorage.setItem("yzy.demoProfile", JSON.stringify(profile));
-    } catch {
-      return;
-    }
+  const handleLogout = () =>
+    runAction(async () => {
+      await auth.logout();
+      setTrackToAdd(null);
+    });
+
+  const handleToggleLike = (track) => {
+    if (requireLogin()) runAction(() => likes.toggleLike(track.id));
   };
 
-  const handleLogout = () => {
-    setUserProfile(null);
-    try {
-      sessionStorage.removeItem("yzy.demoProfile");
-    } catch {
-      return;
-    }
+  const handleAddToPlaylist = (track) => {
+    if (requireLogin()) setTrackToAdd(track);
   };
 
-  const handlePlayTrack = (track) => {
-    if (currentTrack?.id === track.id) {
-      setIsPlaying((prev) => !prev);
-    } else {
-      setCurrentTrack(track);
-      setIsPlaying(true);
+  async function handleDeletePlaylist(id) {
+    await library.deletePlaylist(id);
+    navigate("/library", { replace: true });
+  }
+
+  async function handleAddTrack(playlistId) {
+    await library.addTrack(playlistId, trackToAdd.id);
+    setNotice({ message: `Added “${trackToAdd.title}” to playlist.` });
+    setTrackToAdd(null);
+  }
+
+  async function handleCreateWithTrack() {
+    const playlist = await library.createPlaylist(undefined, trackToAdd.id);
+    setTrackToAdd(null);
+    navigate(`/playlist/${playlist.id}`);
+  }
+
+  const handleLogin = () => {
+    setNotice(null);
+    const from = location.state?.from;
+    let destination = "/";
+    if (
+      from?.pathname?.startsWith("/") &&
+      !from.pathname.startsWith("//") &&
+      from.pathname !== "/auth"
+    ) {
+      destination = {
+        pathname: from.pathname,
+        search: from.search,
+        hash: from.hash,
+      };
     }
+    navigate(destination, { replace: true });
   };
 
-  const handleTogglePlay = () => {
-    if (!currentTrack) {
-      setCurrentTrack(allTracksList[0]);
-      setIsPlaying(true);
-    } else {
-      setIsPlaying((prev) => !prev);
-    }
+  const trackProps = {
+    tracks: catalog.tracks,
+    currentTrack: player.currentTrack,
+    queueTrackIds: player.queueTrackIds,
+    isPlaying: player.isPlaying,
+    onPlayTrack: player.playTrack,
+    onTogglePlay: player.togglePlay,
+    likedTrackIds: likes.likedTrackIds,
+    onToggleLike: handleToggleLike,
+    onAddToPlaylist: handleAddToPlaylist,
+    isPending: likes.isPending || library.isPending || auth.isLoading,
   };
 
-  const handlePrevTrack = () => {
-    if (!currentTrack) {
-      setCurrentTrack(allTracksList[0]);
-      setIsPlaying(true);
-      return;
-    }
-    const currentIndex = allTracksList.findIndex(
-      (t) => t.id === currentTrack.id,
-    );
-    const prevIndex =
-      currentIndex <= 0 ? allTracksList.length - 1 : currentIndex - 1;
-    setCurrentTrack(allTracksList[prevIndex]);
-    setIsPlaying(true);
-  };
-
-  const handleNextTrack = () => {
-    if (!currentTrack) {
-      setCurrentTrack(allTracksList[0]);
-      setIsPlaying(true);
-      return;
-    }
-    const currentIndex = allTracksList.findIndex(
-      (t) => t.id === currentTrack.id,
-    );
-    const nextIndex =
-      currentIndex >= allTracksList.length - 1 ? 0 : currentIndex + 1;
-    setCurrentTrack(allTracksList[nextIndex]);
-    setIsPlaying(true);
-  };
-
-  const playbackProps = {
-    currentTrack,
-    isPlaying,
-    onPlayTrack: handlePlayTrack,
+  const catalogState = {
+    isLoading: catalog.isLoading,
+    error: catalog.error,
+    onRetry: catalog.refetch,
   };
 
   return (
@@ -289,29 +152,48 @@ export default function App() {
       <Header
         searchQuery={searchQuery}
         onSearchChange={handleSearchChange}
-        isLoggedIn={isLoggedIn}
-        userProfile={userProfile}
+        isLoggedIn={Boolean(auth.user)}
+        userProfile={auth.user}
         onLogout={handleLogout}
       />
-
       <div className={styles.mainLayout}>
         <Sidebar
-          playlists={playlists.filter(
-            (playlist) =>
-              ["p1", "p2"].includes(playlist.id) ||
-              playlist.id.startsWith("custom-"),
-          )}
+          playlists={ownPlaylists}
           onCreatePlaylist={handleCreatePlaylist}
+          isPending={library.isPending || auth.isLoading}
+          isLoading={library.isLoading}
+          error={library.error}
+          onRetry={library.refetch}
         />
-
         <div className={styles.contentArea}>
+          {notice && (
+            <div
+              className={styles.notice}
+              role={notice.isError ? "alert" : "status"}
+            >
+              <span>{notice.message}</span>
+              <button
+                type="button"
+                onClick={() => setNotice(null)}
+                aria-label="Dismiss notification"
+              >
+                ×
+              </button>
+            </div>
+          )}
+          {auth.user && likes.error && (
+            <RequestState error={likes.error} onRetry={likes.refetch} />
+          )}
           <Routes>
-            <Route path="/" element={<HomePage {...playbackProps} />} />
+            <Route
+              path="/"
+              element={<HomePage {...trackProps} {...catalogState} />}
+            />
             <Route
               path="/search"
               element={
                 <SearchPage
-                  {...playbackProps}
+                  {...trackProps}
                   searchQuery={searchQuery}
                   onSearchChange={handleSearchChange}
                 />
@@ -319,67 +201,114 @@ export default function App() {
             />
             <Route
               path="/library"
-              element={<LibraryPage {...playbackProps} playlists={playlists} />}
+              element={
+                <LibraryPage
+                  {...trackProps}
+                  {...catalogState}
+                  playlists={library.playlists}
+                  isLoading={
+                    catalog.isLoading ||
+                    library.isLoading ||
+                    auth.isLoading ||
+                    likes.isLoading
+                  }
+                  error={catalog.error || library.error}
+                  onRetry={() => {
+                    catalog.refetch();
+                    library.refetch();
+                  }}
+                  isLoggedIn={Boolean(auth.user)}
+                  onCreatePlaylist={handleCreatePlaylist}
+                />
+              }
             />
             <Route
               path="/playlist/:playlistId"
               element={
-                <PlaylistPage {...playbackProps} playlists={playlists} />
+                <PlaylistPage
+                  {...trackProps}
+                  playlists={library.playlists}
+                  isLoading={
+                    catalog.isLoading || library.isLoading || auth.isLoading
+                  }
+                  error={catalog.error || library.error}
+                  onRetry={() => {
+                    catalog.refetch();
+                    library.refetch();
+                  }}
+                  onUpdatePlaylist={library.updatePlaylist}
+                  onDeletePlaylist={handleDeletePlaylist}
+                  onRemoveTrack={library.removeTrack}
+                />
               }
             />
-            <Route element={<ProtectedRoute isLoggedIn={isLoggedIn} />}>
+            <Route
+              element={
+                <ProtectedRoute
+                  isLoggedIn={Boolean(auth.user)}
+                  isLoading={auth.isLoading}
+                />
+              }
+            >
               <Route
                 path="/profile"
                 element={
                   <ProfilePage
-                    userProfile={userProfile}
+                    userProfile={auth.user}
                     onLogout={handleLogout}
                   />
                 }
               />
             </Route>
-            <Route
-              path="/auth"
-              element={
-                <AuthPage
-                  onLogin={(profile) => {
-                    handleLogin(profile);
-                    const from = location.state?.from;
-                    const destination =
-                      from?.pathname?.startsWith("/") &&
-                      !from.pathname.startsWith("//")
-                        ? {
-                            pathname: from.pathname,
-                            search: from.search,
-                            hash: from.hash,
-                          }
-                        : "/";
-                    navigate(destination, { replace: true });
-                  }}
-                />
-              }
-            />
+            <Route path="/auth" element={<AuthPage onLogin={handleLogin} />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </div>
       </div>
-
       <Footer
-        currentTrack={currentTrack}
-        isPlaying={isPlaying}
-        onTogglePlay={handleTogglePlay}
-        onPrevTrack={handlePrevTrack}
-        onNextTrack={handleNextTrack}
+        currentTrack={player.currentTrack}
+        isPlaying={player.isPlaying}
+        onTogglePlay={player.togglePlay}
+        onPrevTrack={player.previousTrack}
+        onNextTrack={player.nextTrack}
+        progress={player.progress}
+        onProgressChange={player.setProgress}
+        volume={player.volume}
+        onVolumeChange={player.setVolume}
+        isShuffle={player.isShuffle}
+        onToggleShuffle={player.toggleShuffle}
+        isRepeat={player.isRepeat}
+        onToggleRepeat={player.toggleRepeat}
+        isLiked={likes.likedTrackIds.includes(player.currentTrack?.id)}
+        onToggleLike={() =>
+          player.currentTrack && handleToggleLike(player.currentTrack)
+        }
+        isPending={likes.isPending || auth.isLoading}
         onToggleSoundbar={() => setIsSoundbarOpen((prev) => !prev)}
         isSoundbarOpen={isSoundbarOpen}
       />
-
       <SoundbarDrawer
         isOpen={isSoundbarOpen}
         onClose={() => setIsSoundbarOpen(false)}
-        currentTrack={currentTrack}
-        isPlaying={isPlaying}
+        currentTrack={player.currentTrack}
+        isPlaying={player.isPlaying}
+        speed={player.speed}
+        onSpeedChange={player.setSpeed}
       />
+      {trackToAdd && auth.user && (
+        <PlaylistPicker
+          key={trackToAdd.id}
+          track={trackToAdd}
+          playlists={ownPlaylists}
+          isLoading={library.isLoading}
+          isPending={library.isPending}
+          error={library.error}
+          onRetry={library.refetch}
+          onClose={() => setTrackToAdd(null)}
+          onAdd={handleAddTrack}
+          onCreate={handleCreateWithTrack}
+        />
+      )}
     </div>
   );
 }

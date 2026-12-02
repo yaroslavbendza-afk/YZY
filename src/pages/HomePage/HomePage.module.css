@@ -2,15 +2,18 @@
   padding: 24px 32px 120px;
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: 28px;
   width: 100%;
 }
 
 .featuredCard {
-  background-color: #070709;
-  border: 1px solid #1a1a20;
-  border-radius: 20px;
-  padding: 36px 44px;
+  background:
+    radial-gradient(ellipse at 85% 45%, #24221c 0%, transparent 55%),
+    linear-gradient(110deg, #101012, #060606 65%);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 32px 40px;
+  min-height: 304px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -22,9 +25,10 @@
 .featuredContent {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   z-index: 2;
   max-width: 520px;
+  min-width: 0;
 }
 
 .featuredBadge {
@@ -34,24 +38,26 @@
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: #a1a1aa;
-  border: 1px solid #2e2e33;
-  padding: 4px 12px;
+  letter-spacing: 0.12em;
+  color: #d4d4d8;
+  border: 1px solid #333336;
+  background: #ffffff06;
+  padding: 5px 10px;
   border-radius: var(--radius-full);
   width: fit-content;
 }
 
 .featuredTitle {
-  font-size: 54px;
-  font-weight: 800;
+  font-size: clamp(36px, 4.2vw, 60px);
+  font-weight: 700;
   letter-spacing: -0.04em;
   color: var(--text-primary);
   line-height: 1.05;
+  overflow-wrap: anywhere;
 }
 
 .featuredMeta {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--text-secondary);
 }
 
@@ -74,11 +80,14 @@
   gap: 8px;
   border: none;
   cursor: pointer;
-  transition: opacity 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease;
 }
 
 .playBtn:hover {
-  opacity: 0.9;
+  background-color: #e4e4e7;
+  transform: translateY(-1px);
 }
 
 .heartBtn {
@@ -115,15 +124,28 @@
   flex-shrink: 0;
 }
 
+.featuredCoverWrapper::before {
+  content: "";
+  position: absolute;
+  inset: -28px;
+  border-radius: 50%;
+  background: #d8c27818;
+  filter: blur(32px);
+  pointer-events: none;
+}
+
 .featuredCoverImg {
-  width: 240px;
-  height: 240px;
-  border-radius: 16px;
+  width: clamp(180px, 19vw, 240px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: var(--radius-md);
   object-fit: cover;
   display: block;
   position: relative;
   z-index: 2;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+  box-shadow:
+    0 16px 44px #0009,
+    0 0 0 1px #ffffff14;
 }
 
 .controlsRow {
@@ -131,6 +153,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 20px;
+  flex-wrap: wrap;
 }
 
 .genreList {
@@ -141,12 +164,12 @@
 }
 
 .genreChip {
-  padding: 8px 18px;
+  padding: 7px 18px;
   font-size: 13px;
   font-weight: 500;
   border-radius: var(--radius-full);
-  background-color: #121212;
-  border: 1px solid #222222;
+  background-color: #101012;
+  border: 1px solid var(--border-medium);
   color: #d4d4d8;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -164,6 +187,11 @@
   font-weight: 600;
 }
 
+.activeGenre:hover {
+  background-color: #e4e4e7;
+  color: var(--accent-black);
+}
+
 .viewToggle {
   display: flex;
   align-items: center;
@@ -172,6 +200,8 @@
   padding: 4px;
   border-radius: var(--radius-full);
   border: 1px solid #222226;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .viewButton {
@@ -214,7 +244,7 @@
 }
 
 .sectionTitle {
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text-primary);
@@ -222,28 +252,44 @@
 
 .counterBadge {
   font-size: 12px;
-  color: #71717a;
-  background-color: #141414;
-  border: 1px solid #222222;
+  color: var(--text-muted);
+  background-color: #101012;
+  border: 1px solid var(--border-subtle);
   padding: 2px 8px;
   border-radius: var(--radius-full);
 }
 
 .tracksGrid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 16px;
 }
 
 @media (max-width: 1200px) {
   .tracksGrid {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .page {
+    padding: 24px 24px 112px;
+  }
+
+  .featuredCard {
+    padding: 28px;
+    gap: 20px;
+    min-height: 260px;
+  }
+
+  .tracksGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 800px) {
   .tracksGrid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -270,7 +316,7 @@
   }
 
   .tracksGrid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
 
@@ -278,14 +324,21 @@
     flex-direction: column-reverse;
     padding: 24px 20px;
     align-items: flex-start;
+    gap: 24px;
+    min-height: auto;
+  }
+
+  .featuredCoverWrapper {
+    align-self: center;
+    width: min(100%, 240px);
   }
 
   .featuredCoverImg {
     width: 100%;
-    height: 180px;
+    height: auto;
   }
 
   .featuredTitle {
-    font-size: 32px;
+    font-size: 42px;
   }
 }
