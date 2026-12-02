@@ -1,244 +1,322 @@
-import { useState } from "react";
+import { useEffect, useRef } from "react";
+import { defaultMix } from "../../../audio/stemMixer.js";
+import {
+  formatTime,
+  getDuration,
+  isPlayableTrack,
+} from "../../../hooks/playerState.js";
 import styles from "./SoundbarDrawer.module.css";
 
-const waveformHeights = [
-  20, 25, 30, 40, 50, 65, 80, 60, 45, 55, 75, 90, 70, 50, 40, 35, 30, 25, 20,
-];
+const channelNames = {
+  vocals: "Vocals",
+  bass: "Bass",
+  drums: "Drums",
+  other: "Other",
+  melody: "Melody",
+};
+
+const icons = {
+  reset: "M4 8a5 5 0 1 1 0 3m0-7v4h4",
+  close: "m5 5 8 8m0-8-8 8",
+  play: "m7 4 7 5-7 5z",
+  pause: "M7 4v10m4-10v10",
+};
+
+function Icon({ name }) {
+  return (
+    <svg
+      viewBox="0 0 18 18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.35"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={icons[name]} />
+    </svg>
+  );
+}
+
+function SignalPreview({
+  track,
+  status,
+  isPlaying,
+  isActive,
+  progress,
+  onProgressChange,
+  onTogglePlay,
+  peaks,
+}) {
+  const duration = getDuration(track);
+  const position = duration ? progress / duration : 0;
+
+  return (
+    <section
+      className={styles.preview}
+      aria-label="Signal preview"
+      data-active={isActive}
+    >
+      <div className={styles.previewHeader}>
+        {track.imageSrc && (
+          <img className={styles.artwork} src={track.imageSrc} alt="" />
+        )}
+        <div className={styles.trackInfo}>
+          <h3>{track.title}</h3>
+          <p className={styles.status} aria-live="polite">
+            {status}
+          </p>
+        </div>
+        <button
+          type="button"
+          className={styles.transport}
+          onClick={onTogglePlay}
+          aria-label={
+            isPlaying ? "Pause in Stem Player" : "Play in Stem Player"
+          }
+        >
+          <Icon name={isPlaying ? "pause" : "play"} />
+        </button>
+      </div>
+      <div
+        className={styles.signal}
+        style={{ "--position": `${position * 100}%` }}
+      >
+        <div className={styles.waveform} aria-hidden="true">
+          {peaks?.map((peak, index) => (
+            <span
+              key={index}
+              style={{ "--peak": peak }}
+              data-played={index / peaks.length < position}
+            />
+          ))}
+        </div>
+        {peaks && position > 0 && (
+          <span className={styles.playhead} aria-hidden="true" />
+        )}
+        <input
+          type="range"
+          min="0"
+          max={duration}
+          step="any"
+          value={progress}
+          aria-label="Stem Player position"
+          aria-valuetext={`${formatTime(progress)} / ${formatTime(duration)}`}
+          onChange={(event) => onProgressChange(Number(event.target.value))}
+        />
+      </div>
+      <div className={styles.timing} aria-hidden="true">
+        <span>{formatTime(progress)}</span>
+        <span>{formatTime(duration)}</span>
+      </div>
+    </section>
+  );
+}
+
+function Slider({
+  id,
+  label,
+  min = 0,
+  max = 100,
+  value,
+  text,
+  quiet,
+  onChange,
+  children,
+}) {
+  return (
+    <div
+      className={styles.control}
+      data-quiet={quiet}
+      role="group"
+      aria-label={label}
+    >
+      <div className={styles.controlHeader}>
+        <label htmlFor={id}>{label}</label>
+        {children}
+        <span className={styles.value}>{text}</span>
+      </div>
+      <input
+        id={id}
+        className={styles.slider}
+        type="range"
+        min={min}
+        max={max}
+        value={value}
+        aria-label={label === "Speed" ? label : `${label} level`}
+        aria-valuetext={text}
+        style={{ "--fill": `${((value - min) / (max - min)) * 100}%` }}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </div>
+  );
+}
 
 export default function SoundbarDrawer({
   isOpen = false,
   onClose,
   currentTrack = null,
   isPlaying = false,
+  audioStatus = "idle",
+  audioMode = "stems",
+  waveforms = {},
+  progress = 0,
+  onProgressChange,
+  onTogglePlay,
+  onAudioModeChange,
+  mix = defaultMix,
+  onStemLevel,
+  onStemMute,
+  onStemSolo,
+  onResetMix,
+  speed = 1,
+  onSpeedChange,
 }) {
-  const [mids, setMids] = useState(50);
-  const [bass, setBass] = useState(50);
-  const [highs, setHighs] = useState(50);
-  const [speed, setSpeed] = useState(1);
+  const drawer = useRef(null);
+  useEffect(() => {
+    const dialog = drawer.current;
+    if (isOpen && !dialog.open) dialog.showModal();
+    if (!isOpen && dialog.open) dialog.close();
+  }, [isOpen]);
 
-  if (!isOpen) return null;
-
-  const handleReset = () => {
-    setMids(50);
-    setBass(50);
-    setHighs(50);
-    setSpeed(1);
+  const canPreview = isPlayableTrack(currentTrack);
+  const names = Object.keys(channelNames).filter(
+    (name) => currentTrack?.stems?.[name],
+  );
+  const hasStems = names.length > 0;
+  const peaks =
+    audioMode === "original"
+      ? waveforms.original
+      : (waveforms[mix.solo] ?? waveforms.original ?? waveforms[names[0]]);
+  const status = {
+    loading: audioMode === "original" ? "Loading audio…" : "Loading stems…",
+    error: "Audio unavailable. Press Play to retry.",
+    playing: audioMode === "original" ? "Playing original" : "Playing stems",
+    idle: isPlaying ? "Starting playback…" : "Paused",
   };
 
+  function closeOnBackdrop(event) {
+    if (event.target !== event.currentTarget) return;
+    const { left, right, top, bottom } =
+      event.currentTarget.getBoundingClientRect();
+    const { clientX, clientY } = event;
+    if (clientX < left || clientX > right || clientY < top || clientY > bottom)
+      onClose();
+  }
+
   return (
-    <div
-      className={styles.overlay}
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Soundbar equalizer"
+    <dialog
+      ref={drawer}
+      className={styles.drawer}
+      aria-labelledby="soundbar-title"
+      onClose={onClose}
+      onClick={closeOnBackdrop}
     >
-      <aside className={styles.drawer} onClick={(e) => e.stopPropagation()}>
-        <header className={styles.header}>
-          <div className={styles.headerLeft}>
-            <div className={styles.headerIcon}>
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="M2 12h2.5L7 4l4 16 4-8 2.5 4H22" />
-              </svg>
-            </div>
-            <div>
-              <span className={styles.brandLabel}>UZY</span>
-              <h3 className={styles.title}>Soundbar</h3>
-            </div>
-          </div>
+      <header className={styles.header}>
+        <h2 id="soundbar-title">Soundbar</h2>
+        {canPreview && (
           <button
             type="button"
-            onClick={onClose}
-            className={styles.closeButton}
-            aria-label="Close"
+            className={styles.reset}
+            aria-label="Reset mix"
+            onClick={() => {
+              onResetMix();
+              onSpeedChange(1);
+            }}
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </header>
-
-        <section className={styles.previewSection}>
-          <span className={styles.previewLabel}>SIGNAL PREVIEW</span>
-          <div className={styles.previewStatus}>
-            <span>
-              {isPlaying && currentTrack
-                ? `${currentTrack.title} · Live`
-                : "No track playing"}
-            </span>
-            <span
-              className={`${styles.statusDot} ${isPlaying ? styles.statusDotActive : ""}`}
-            />
-          </div>
-          <div
-            className={`${styles.waveform} ${isPlaying ? styles.waveformAnimated : ""}`}
-          >
-            {waveformHeights.map((h, i) => (
-              <span
-                key={i}
-                className={styles.waveBar}
-                style={{ height: `${h}%` }}
-              />
-            ))}
-          </div>
-        </section>
-
-        <section className={styles.slidersSection} aria-label="Frequency bands">
-          <div className={styles.sliderRow}>
-            <div className={styles.sliderHeader}>
-              <div className={styles.sliderTitleGroup}>
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <path d="M2 12h2.5L7 7l4 10 4-5 2.5 2H22" />
-                </svg>
-                <label htmlFor="mids">Mids</label>
-              </div>
-              <span className={styles.sliderValue}>{mids} %</span>
-            </div>
-            <input
-              id="mids"
-              type="range"
-              min="0"
-              max="100"
-              value={mids}
-              onChange={(e) => setMids(Number(e.target.value))}
-              className={styles.rangeInput}
-            />
-          </div>
-
-          <div className={styles.sliderRow}>
-            <div className={styles.sliderHeader}>
-              <div className={styles.sliderTitleGroup}>
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-                  <line x1="4" y1="22" x2="4" y2="15" />
-                </svg>
-                <label htmlFor="bass">Bass</label>
-              </div>
-              <span className={styles.sliderValue}>{bass} %</span>
-            </div>
-            <input
-              id="bass"
-              type="range"
-              min="0"
-              max="100"
-              value={bass}
-              onChange={(e) => setBass(Number(e.target.value))}
-              className={styles.rangeInput}
-            />
-          </div>
-
-          <div className={styles.sliderRow}>
-            <div className={styles.sliderHeader}>
-              <div className={styles.sliderTitleGroup}>
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <path d="m4.93 4.93 14.14 14.14" />
-                </svg>
-                <label htmlFor="highs">Drums (Highs)</label>
-              </div>
-              <span className={styles.sliderValue}>{highs} %</span>
-            </div>
-            <input
-              id="highs"
-              type="range"
-              min="0"
-              max="100"
-              value={highs}
-              onChange={(e) => setHighs(Number(e.target.value))}
-              className={styles.rangeInput}
-            />
-          </div>
-
-          <div className={styles.sliderRow}>
-            <div className={styles.sliderHeader}>
-              <div className={styles.sliderTitleGroup}>
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <polyline points="12 6 12 12 16 14" />
-                </svg>
-                <label htmlFor="speed">Speed</label>
-              </div>
-              <span className={styles.sliderValue}>{speed.toFixed(2)} x</span>
-            </div>
-            <input
-              id="speed"
-              type="range"
-              min="50"
-              max="200"
-              value={Math.round(speed * 100)}
-              onChange={(e) => setSpeed(Number(e.target.value) / 100)}
-              className={styles.rangeInput}
-            />
-          </div>
-        </section>
-
-        <footer className={styles.footer}>
-          <button
-            type="button"
-            onClick={handleReset}
-            className={styles.resetBtn}
-          >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-              <path d="M3 3v5h5" />
-            </svg>
+            <Icon name="reset" />
             Reset
           </button>
-          <p className={styles.footerNote}>
-            Speed alters playback pace. Tone bands shape the live visualizer.
-          </p>
-        </footer>
-      </aside>
-    </div>
+        )}
+        <button
+          type="button"
+          className={styles.close}
+          onClick={onClose}
+          aria-label="Close Soundbar"
+        >
+          <Icon name="close" />
+        </button>
+      </header>
+
+      <div className={styles.content}>
+        {canPreview ? (
+          <SignalPreview
+            track={currentTrack}
+            status={status[audioStatus]}
+            isActive={audioStatus === "playing"}
+            isPlaying={isPlaying}
+            progress={progress}
+            onProgressChange={onProgressChange}
+            onTogglePlay={onTogglePlay}
+            peaks={peaks}
+          />
+        ) : (
+          <p className={styles.empty}>No track playing</p>
+        )}
+        {hasStems && currentTrack.audioSrc && (
+          <div className={styles.mode} role="group" aria-label="Audio source">
+            <button
+              type="button"
+              aria-pressed={audioMode === "original"}
+              onClick={() => onAudioModeChange("original")}
+            >
+              Original
+            </button>
+            <button
+              type="button"
+              aria-pressed={audioMode === "stems"}
+              onClick={() => onAudioModeChange("stems")}
+            >
+              Stems
+            </button>
+          </div>
+        )}
+        {hasStems && (
+          <section className={styles.channels} aria-label="Stems">
+            {names.map((name) => (
+              <Slider
+                key={name}
+                id={`stem-${name}`}
+                label={channelNames[name]}
+                value={mix.levels[name]}
+                text={`${mix.levels[name]}%`}
+                quiet={mix.solo ? mix.solo !== name : Boolean(mix.muted[name])}
+                onChange={(level) => onStemLevel(name, level)}
+              >
+                <div className={styles.channelActions}>
+                  <button
+                    type="button"
+                    aria-label={`Mute ${name}`}
+                    aria-pressed={Boolean(mix.muted[name])}
+                    onClick={() => onStemMute(name)}
+                  >
+                    Mute
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Solo ${name}`}
+                    aria-pressed={mix.solo === name}
+                    onClick={() => onStemSolo(name)}
+                  >
+                    Solo
+                  </button>
+                </div>
+              </Slider>
+            ))}
+          </section>
+        )}
+        {canPreview && (
+          <Slider
+            id="playback-speed"
+            label="Speed"
+            min={50}
+            max={200}
+            value={Math.round(speed * 100)}
+            text={`${speed.toFixed(2)}×`}
+            onChange={(value) => onSpeedChange(value / 100)}
+          />
+        )}
+      </div>
+    </dialog>
   );
 }
