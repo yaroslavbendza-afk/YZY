@@ -33,7 +33,7 @@ export function checkJsonObject(req, res, next) {
 
 export function textField(value, label, maxLength) {
   const text = typeof value === "string" ? value.trim() : "";
-  if (!text || text.length > maxLength) {
+  if (!text || text.length > maxLength || text.includes("\u0000")) {
     throw new ApiError(400, `${label} must contain 1–${maxLength} characters.`);
   }
   return text;

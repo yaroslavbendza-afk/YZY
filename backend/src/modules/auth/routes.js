@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { Router } from "express";
 import { ApiError } from "../../http/errors.js";
 import { textField } from "../../http/validation.js";
@@ -14,25 +13,14 @@ import {
   verifyPassword,
 } from "./credentials.js";
 
-const demoAccounts = JSON.parse(
-  readFileSync(new URL("./demo-accounts.json", import.meta.url), "utf8"),
-);
+import { demoAccounts } from "./demo-accounts.js";
 
 export function createAuth(store) {
-  function identifyUser(req, res, next) {
+  async function identifyUser(req, res, next) {
     const token = getAuthCookie(req);
     if (!token) return next();
 
-    const tokenHash = sessionHash(token);
-    const { accounts, sessions } = store.read();
-    const session = sessions.find(
-      (item) => item.tokenHash === tokenHash && item.expiresAt > Date.now(),
-    );
-    if (session) {
-      req.user =
-        accounts.find((account) => account.id === session.userId) ??
-        demoAccounts.find((account) => account.id === session.userId);
-    }
+    req.user = await store.findSessionUser(sessionHash(token));
     next();
   }
 
@@ -41,26 +29,12 @@ export function createAuth(store) {
     next();
   }
 
-  function startSession(res, user, previousToken, newAccount = false) {
+  async function startSession(res, user, previousToken, account) {
     const { token, session } = createSession(user.id);
     const previousHash = previousToken ? sessionHash(previousToken) : null;
-    store.update((data) => {
-      if (newAccount) {
-        if (
-          [...demoAccounts, ...data.accounts].some(
-            (account) => account.email === user.email,
-          )
-        ) {
-          throw new ApiError(409, "An account with this email already exists.");
-        }
-        data.accounts.push(user);
-      }
-      data.sessions = data.sessions.filter(
-        (item) =>
-          item.expiresAt > Date.now() && item.tokenHash !== previousHash,
-      );
-      data.sessions.push(session);
-    });
+    if (!(await store.saveSession(session, previousHash, account))) {
+      throw new ApiError(409, "An account with this email already exists.");
+    }
     setAuthCookie(res, token);
   }
 
@@ -82,7 +56,7 @@ export function createAuth(store) {
     }
     const passwordHash = await hashPassword(password);
     const user = { id: `user-${randomUUID()}`, name, email, passwordHash };
-    startSession(res, user, getAuthCookie(req), true);
+    await startSession(res, user, getAuthCookie(req), user);
     res.status(201).json({ user: publicUser(user) });
   });
 
@@ -90,9 +64,9 @@ export function createAuth(store) {
     const { email, password } = req.body;
     const normalizedEmail =
       typeof email === "string" ? email.trim().toLowerCase() : "";
-    const account = store
-      .read()
-      .accounts.find((item) => item.email === normalizedEmail);
+    const account = normalizedEmail.includes("\u0000")
+      ? undefined
+      : await store.findAccount(normalizedEmail);
     let user = demoAccounts.find(
       (demo) => demo.email === normalizedEmail && demo.password === password,
     );
@@ -100,13 +74,13 @@ export function createAuth(store) {
       user = account;
     if (!user) throw new ApiError(401, "Email or password is incorrect.");
 
-    startSession(res, user, getAuthCookie(req));
+    await startSession(res, user, getAuthCookie(req));
     res.json({ user: publicUser(user) });
   });
 
-  router.post("/demo", (req, res) => {
+  router.post("/demo", async (req, res) => {
     const user = demoAccounts[0];
-    startSession(res, user, getAuthCookie(req));
+    await startSession(res, user, getAuthCookie(req));
     res.json({ user: publicUser(user) });
   });
 
@@ -114,15 +88,10 @@ export function createAuth(store) {
     res.json({ user: publicUser(req.user) }),
   );
 
-  router.post("/logout", (req, res) => {
+  router.post("/logout", async (req, res) => {
     const token = getAuthCookie(req);
     if (req.user && token) {
-      const tokenHash = sessionHash(token);
-      store.update((data) => {
-        data.sessions = data.sessions.filter(
-          (item) => item.tokenHash !== tokenHash,
-        );
-      });
+      await store.deleteSession(sessionHash(token));
     }
     clearAuthCookie(res);
     res.status(204).end();

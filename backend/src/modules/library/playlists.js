@@ -23,8 +23,7 @@ function playlistView(playlist, userId) {
   };
 }
 
-function findOwnPlaylist(playlists, id, userId) {
-  const playlist = playlists.find((item) => item.id === id);
+function requireOwnPlaylist(playlist, id, userId) {
   if (!playlist) {
     if (curatedPlaylists.some((item) => item.id === id)) {
       throw new ApiError(403, "Curated playlists cannot be edited.");
@@ -37,10 +36,7 @@ function findOwnPlaylist(playlists, id, userId) {
   return playlist;
 }
 
-function defaultTitle(playlists, userId) {
-  const titles = playlists
-    .filter((item) => item.ownerId === userId)
-    .map((item) => item.title);
+function defaultTitle(titles) {
   let number = 1;
   while (titles.includes(`My Playlist #${number}`)) number++;
   return `My Playlist #${number}`;
@@ -53,51 +49,51 @@ function coverFor(trackIds) {
 
 export function createPlaylistRoutes(store, requireUser) {
   const router = Router();
+  router.param("id", (req, res, next, id) => {
+    if (id.includes("\u0000")) throw new ApiError(404, "Playlist not found.");
+    next();
+  });
 
-  router.get("/", (req, res) => {
+  router.get("/", async (req, res) => {
     const userId = req.user?.id;
-    const own = userId
-      ? store.read().playlists.filter((item) => item.ownerId === userId)
-      : [];
+    const own = userId ? await store.listPlaylists(userId) : [];
     const playlists = [...curatedPlaylists, ...own].map((item) =>
       playlistView(item, userId),
     );
     res.json({ playlists });
   });
 
-  router.post("/", requireUser, (req, res) => {
+  router.post("/", requireUser, async (req, res) => {
     const { title, trackId } = req.body;
     const trackIds = trackId === undefined ? [] : [requireTrack(trackId).id];
     const ownerId = req.user.id;
-    const playlist = store.update((data) => {
-      const created = {
-        id: `custom-${randomUUID()}`,
-        ownerId,
-        title:
-          title === undefined
-            ? defaultTitle(data.playlists, ownerId)
-            : textField(title, "Playlist title", 100),
-        description: "",
-        imageSrc: coverFor(trackIds),
-        trackIds,
-      };
-      data.playlists.push(created);
-      return created;
-    });
+    const playlist = await store.createPlaylist(ownerId, (titles) => ({
+      id: `custom-${randomUUID()}`,
+      ownerId,
+      title:
+        title === undefined
+          ? defaultTitle(titles)
+          : textField(title, "Playlist title", 100),
+      description: "",
+      imageSrc: coverFor(trackIds),
+      trackIds,
+    }));
     res.status(201).json({ playlist: playlistView(playlist, ownerId) });
   });
 
-  router.patch("/:id", requireUser, (req, res) => {
+  router.patch("/:id", requireUser, async (req, res) => {
     const { title, description } = req.body;
     const userId = req.user.id;
-    const playlist = store.update((data) => {
-      const own = findOwnPlaylist(data.playlists, req.params.id, userId);
+    const id = req.params.id;
+    const playlist = await store.editPlaylist(id, userId, (current) => {
+      const own = requireOwnPlaylist(current, id, userId);
       if (title !== undefined)
         own.title = textField(title, "Playlist title", 100);
       if (description !== undefined) {
         if (
           typeof description !== "string" ||
-          description.trim().length > 500
+          description.trim().length > 500 ||
+          description.includes("\u0000")
         ) {
           throw new ApiError(
             400,
@@ -111,29 +107,28 @@ export function createPlaylistRoutes(store, requireUser) {
     res.json({ playlist: playlistView(playlist, userId) });
   });
 
-  router.delete("/:id", requireUser, (req, res) => {
-    store.update((data) => {
-      const playlist = findOwnPlaylist(
-        data.playlists,
-        req.params.id,
-        req.user.id,
-      );
-      data.playlists = data.playlists.filter((item) => item.id !== playlist.id);
+  router.delete("/:id", requireUser, async (req, res) => {
+    const id = req.params.id;
+    const userId = req.user.id;
+    await store.editPlaylist(id, userId, (current) => {
+      requireOwnPlaylist(current, id, userId);
+      return null;
     });
     res.status(204).end();
   });
 
-  function updateTracks(req, res, remove) {
+  async function updateTracks(req, res, remove) {
     const userId = req.user.id;
-    const playlist = store.update((data) => {
-      const own = findOwnPlaylist(data.playlists, req.params.id, userId);
-      const { id } = requireTrack(
+    const id = req.params.id;
+    const playlist = await store.editPlaylist(id, userId, (current) => {
+      const own = requireOwnPlaylist(current, id, userId);
+      const { id: trackId } = requireTrack(
         remove ? req.params.trackId : req.body.trackId,
       );
       if (remove) {
-        own.trackIds = own.trackIds.filter((trackId) => trackId !== id);
-      } else if (!own.trackIds.includes(id)) {
-        own.trackIds.push(id);
+        own.trackIds = own.trackIds.filter((item) => item !== trackId);
+      } else if (!own.trackIds.includes(trackId)) {
+        own.trackIds.push(trackId);
       }
       own.imageSrc = coverFor(own.trackIds);
       return own;
