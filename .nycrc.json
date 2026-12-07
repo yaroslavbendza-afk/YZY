@@ -3,5 +3,6 @@
   "include": ["src/**/*.jsx"],
   "exclude": ["src/app/main.jsx"],
   "extension": [".jsx"],
-  "reporter": ["html", "text-summary", "json-summary"]
+  "temp-dir": ".nyc_output/components",
+  "reporter": ["text-summary"]
 }

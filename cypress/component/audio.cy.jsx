@@ -74,6 +74,40 @@ describe("SoundbarDrawer", () => {
     cy.get("@reset").should("have.been.calledOnce");
     cy.get("@speed").should("have.been.calledOnceWithExactly", 1);
   });
+
+  it("shows the original waveform and exposes retry, mode and speed controls", () => {
+    const mode = cy.stub().as("mode");
+    const play = cy.stub().as("play");
+    const speed = cy.stub().as("speed");
+    cy.mount(
+      <SoundbarDrawer
+        isOpen
+        currentTrack={track}
+        audioMode="original"
+        audioStatus="error"
+        progress={12}
+        waveforms={{ original: [0.2, 0.4, 0.8, 1] }}
+        onAudioModeChange={mode}
+        onTogglePlay={play}
+        onSpeedChange={speed}
+      />,
+    );
+    cy.get('[aria-label="Signal preview"]').should(
+      "contain.text",
+      "Audio unavailable. Press Play to retry.",
+    );
+    cy.get('[aria-label="Signal preview"] [data-played="true"]').should(
+      "have.length",
+      2,
+    );
+    cy.get('[aria-label="Play in Stem Player"]').click();
+    cy.contains("button", /^Stems$/).click();
+    cy.get('input[aria-label="Speed"]').focus();
+    cy.press(Cypress.Keyboard.Keys.RIGHT);
+    cy.get("@play").should("have.been.calledOnce");
+    cy.get("@mode").should("have.been.calledOnceWithExactly", "stems");
+    cy.get("@speed").should("have.been.calledOnceWithExactly", 1.01);
+  });
 });
 
 describe("StemStudio", () => {
@@ -147,5 +181,52 @@ describe("StemStudio", () => {
     cy.contains("button", "Refresh jobs").click();
     cy.contains("button", "Play stems").should("be.visible");
     cy.get("[role=alert]").should("not.exist");
+  });
+
+  it("displays an upload rejection and re-enables the file form", () => {
+    cy.intercept("GET", "/api/stems/jobs", { jobs: [] });
+    cy.intercept(
+      { method: "POST", pathname: "/api/stems/jobs" },
+      {
+        statusCode: 409,
+        body: { message: "A track is already being separated." },
+      },
+    ).as("uploadRejected");
+    cy.mount(<StemStudio />);
+    cy.get("#stem-track").selectFile({
+      contents: Cypress.Buffer.from("mp3 payload"),
+      fileName: ".mp3",
+    });
+    cy.contains("button", "Split track").click();
+    cy.wait("@uploadRejected").then(({ request }) => {
+      expect(request.query.title).to.equal("Separated track");
+      expect(request.headers["content-type"]).to.equal("audio/mpeg");
+    });
+    cy.get("[role=alert]").should(
+      "have.text",
+      "A track is already being separated.",
+    );
+    cy.get("#stem-track").should("be.enabled");
+    cy.contains("button", "Split track").should("be.enabled");
+  });
+
+  it("shows a failed separation without offering playback", () => {
+    cy.intercept("GET", "/api/stems/jobs", {
+      jobs: [
+        {
+          id: readyJob.id,
+          title: readyJob.title,
+          status: "failed",
+          error: "The audio could not be decoded.",
+        },
+      ],
+    });
+    cy.mount(<StemStudio />);
+    cy.contains("h3", readyJob.title).should("be.visible");
+    cy.get("[role=alert]").should(
+      "have.text",
+      "The audio could not be decoded.",
+    );
+    cy.contains("button", "Play stems").should("not.exist");
   });
 });

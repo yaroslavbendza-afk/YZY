@@ -71,6 +71,65 @@ describe("HomePage", () => {
     cy.mount(<HomePage />);
     cy.contains("h1", "No songs available").should("be.visible");
   });
+
+  it("plays the stem queue and forwards actions on its track", () => {
+    const stemTrack = { ...track, id: "stem-mix", title: "Stem Mix" };
+    const play = cy.stub().as("play");
+    const like = cy.stub().as("like");
+    const add = cy.stub().as("add");
+    cy.mount(
+      <MemoryRouter>
+        <HomePage
+          tracks={[track, stemTrack]}
+          currentTrack={stemTrack}
+          isPlaying
+          queueTrackIds={[stemTrack.id]}
+          likedTrackIds={[stemTrack.id]}
+          onPlayTrack={play}
+          onToggleLike={like}
+          onAddToPlaylist={add}
+        />
+      </MemoryRouter>,
+    );
+    cy.get('[aria-label="Pause Stem Mix"]').click();
+    cy.get('[aria-label="Unlike Stem Mix"]').click();
+    cy.get('[aria-label="Add Stem Mix to playlist"]').click();
+    cy.get("@play").should("have.been.calledOnceWithExactly", stemTrack, [
+      stemTrack,
+    ]);
+    cy.get("@like").should("have.been.calledOnceWithExactly", stemTrack);
+    cy.get("@add").should("have.been.calledOnceWithExactly", stemTrack);
+  });
+
+  it("filters popular and recommended tracks while retaining their catalog actions", () => {
+    const previews = Array.from({ length: 7 }, (_, index) => ({
+      ...track,
+      id: `preview-${index}`,
+      title: `Catalog Song ${index + 1}`,
+      genre: index === 0 || index === 6 ? "RAP" : "TRAP",
+      audioSrc: undefined,
+      stems: undefined,
+    }));
+    const like = cy.stub().as("like");
+    const add = cy.stub().as("add");
+    cy.mount(
+      <MemoryRouter>
+        <HomePage
+          tracks={[track, ...previews]}
+          onToggleLike={like}
+          onAddToPlaylist={add}
+        />
+      </MemoryRouter>,
+    );
+    cy.contains("button", /^Rap$/).click();
+    cy.contains("h4", "Catalog Song 2").should("not.exist");
+    cy.get('[aria-label="List view"]').click();
+    cy.get('[aria-label="Grid view"]').click();
+    cy.get('[aria-label="Like Catalog Song 1"]').click();
+    cy.get('[aria-label="Add Catalog Song 7 to playlist"]').click();
+    cy.get("@like").should("have.been.calledOnceWithExactly", previews[0]);
+    cy.get("@add").should("have.been.calledOnceWithExactly", previews[6]);
+  });
 });
 
 describe("SearchPage", () => {
@@ -111,6 +170,51 @@ describe("SearchPage", () => {
     cy.intercept("GET", "/api/tracks?q=missing", { tracks: [] });
     cy.mount(<SearchPage searchQuery="missing" />);
     cy.contains('No results found for "missing"').should("be.visible");
+  });
+
+  it("supports keyboard navigation for a genre shortcut", () => {
+    cy.intercept("GET", "/api/tracks", { tracks: [] });
+    const search = cy.stub().as("search");
+    cy.mount(<SearchPage onSearchChange={search} />);
+    cy.contains("[role=button]", "Classics").focus();
+    cy.press(Cypress.Keyboard.Keys.ENTER);
+    cy.get("@search").should("have.been.calledOnceWithExactly", "Classics");
+  });
+
+  it("retries a failed search and forwards actions for the matched track", () => {
+    const route = {
+      method: "GET",
+      pathname: "/api/tracks",
+      query: { q: "Night" },
+    };
+    cy.intercept(route, { tracks: [track] });
+    cy.intercept(
+      { ...route, times: 1 },
+      {
+        statusCode: 503,
+        body: { message: "Search temporarily unavailable." },
+      },
+    );
+    const like = cy.stub().as("like");
+    const add = cy.stub().as("add");
+    cy.mount(
+      <SearchPage
+        searchQuery="Night"
+        onToggleLike={like}
+        onAddToPlaylist={add}
+      />,
+    );
+    cy.get("[role=alert]").should(
+      "contain.text",
+      "Search temporarily unavailable.",
+    );
+    cy.contains("button", "Try again").click();
+    cy.contains("h4", track.title).should("be.visible");
+    cy.get("[role=alert]").should("not.exist");
+    cy.get('[aria-label="Like Night Drive"]').click();
+    cy.get('[aria-label="Add Night Drive to playlist"]').click();
+    cy.get("@like").should("have.been.calledOnceWithExactly", track);
+    cy.get("@add").should("have.been.calledOnceWithExactly", track);
   });
 });
 
@@ -159,6 +263,35 @@ describe("LibraryPage", () => {
     cy.get('[aria-label="Play Liked Songs"]').should("be.disabled");
     cy.contains("[role=tab]", "Liked Songs").click();
     cy.contains("No liked songs yet").should("be.visible");
+  });
+
+  it("pauses the active favorites queue and plays an individual favorite", () => {
+    const toggle = cy.stub().as("toggle");
+    const play = cy.stub().as("play");
+    const add = cy.stub().as("add");
+    cy.mount(
+      <MemoryRouter>
+        <LibraryPage
+          isLoggedIn
+          tracks={[track]}
+          likedTrackIds={[track.id]}
+          currentTrack={track}
+          queueTrackIds={[track.id]}
+          isPlaying
+          onTogglePlay={toggle}
+          onPlayTrack={play}
+          onAddToPlaylist={add}
+        />
+      </MemoryRouter>,
+    );
+    cy.get('[aria-label="Pause Liked Songs"]').click();
+    cy.get("@toggle").should("have.been.calledOnce");
+    cy.get("@play").should("not.have.been.called");
+    cy.contains("[role=tab]", "Liked Songs").click();
+    cy.get('[aria-label="Pause Night Drive"]').click();
+    cy.get('[aria-label="Add Night Drive to playlist"]').click();
+    cy.get("@play").should("have.been.calledOnceWithExactly", track, [track]);
+    cy.get("@add").should("have.been.calledOnceWithExactly", track);
   });
 });
 
@@ -209,6 +342,47 @@ describe("PlaylistPage", () => {
     mountPlaylist({}, "missing");
     cy.contains("h1", "Playlist not found").should("be.visible");
     cy.contains("a", "Back to library").should("have.attr", "href", "/library");
+  });
+
+  it("pauses the active playlist and sends the correct track removal", () => {
+    const toggle = cy.stub().as("toggle");
+    const play = cy.stub().as("play");
+    const remove = cy.stub().resolves().as("remove");
+    mountPlaylist({
+      currentTrack: track,
+      queueTrackIds: [track.id],
+      isPlaying: true,
+      onTogglePlay: toggle,
+      onPlayTrack: play,
+      onRemoveTrack: remove,
+    });
+    cy.contains("button", /^Pause$/).click();
+    cy.get("@toggle").should("have.been.calledOnce");
+    cy.get("@play").should("not.have.been.called");
+    cy.get('[aria-label="Pause Night Drive"]').click();
+    cy.get("@play").should("have.been.calledOnceWithExactly", track, [track]);
+    cy.get('[aria-label="Remove Night Drive from playlist"]').click();
+    cy.get("@remove").should(
+      "have.been.calledOnceWithExactly",
+      playlist.id,
+      track.id,
+    );
+  });
+
+  it("explains an empty curated playlist and hides editing controls", () => {
+    mountPlaylist({
+      playlists: [{ ...playlist, trackIds: [], editable: false }],
+    });
+    cy.contains("YZY Curated").should("be.visible");
+    cy.contains("This playlist is empty.").should("be.visible");
+    cy.contains("a", "Find songs to add").should(
+      "have.attr",
+      "href",
+      "/search",
+    );
+    cy.contains("button", "Play All").should("be.disabled");
+    cy.contains("button", "Rename playlist").should("not.exist");
+    cy.contains("button", "Delete playlist").should("not.exist");
   });
 });
 

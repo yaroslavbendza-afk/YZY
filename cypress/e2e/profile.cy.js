@@ -7,6 +7,8 @@ describe("Protected profile", () => {
 
   it("redirects guests and restores the requested profile after test login", () => {
     const { email, password } = firstAccount;
+    // Give the Back button a page from this app to return to.
+    cy.visit("/");
     cy.visit("/profile?tab=account");
     cy.location("pathname").should("eq", "/auth");
     cy.get("main h1").should("have.text", "Log in to keep listening");
@@ -22,7 +24,8 @@ describe("Protected profile", () => {
     cy.get("main").contains("button", "Log Out").click();
     cy.location("pathname").should("eq", "/auth");
     cy.go("back");
-    cy.get("main h1").should("not.have.text", "Profile");
+    cy.location("pathname").should("eq", "/");
+    cy.get("main h1").should("have.text", "EDEN BBY");
     cy.visit("/profile");
     cy.location("pathname").should("eq", "/auth");
   });

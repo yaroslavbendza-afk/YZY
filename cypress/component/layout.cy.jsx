@@ -68,6 +68,19 @@ describe("Header", () => {
     cy.contains("button", "Log Out").click();
     cy.get("@logout").should("have.been.calledOnce");
   });
+
+  it("submits the existing query without redirecting on focus", () => {
+    const search = cy.stub().as("search");
+    cy.mount(
+      <MemoryRouter initialEntries={["/search?q=hip-hop"]}>
+        <Header searchQuery="hip-hop" onSearchChange={search} />
+      </MemoryRouter>,
+    );
+    cy.get('[aria-label="Search tracks"]').focus();
+    cy.get("@search").should("not.have.been.called");
+    cy.get('form[role="search"]').then(([form]) => form.requestSubmit());
+    cy.get("@search").should("have.been.calledOnceWithExactly", "hip-hop");
+  });
 });
 
 describe("Sidebar", () => {
@@ -165,5 +178,25 @@ describe("Footer", () => {
     );
     cy.get("@volume").should("have.been.calledWithExactly", 0);
     cy.get("@volume").should("have.been.calledWithExactly", 0.65);
+  });
+
+  it("seeks and changes volume with keyboard-accessible sliders", () => {
+    const seek = cy.stub().as("seek");
+    const volume = cy.stub().as("volume");
+    cy.mount(
+      <Footer
+        currentTrack={track}
+        progress={6}
+        volume={0.5}
+        onProgressChange={seek}
+        onVolumeChange={volume}
+      />,
+    );
+    cy.get('[aria-label="Track progress"]').focus();
+    cy.press(Cypress.Keyboard.Keys.RIGHT);
+    cy.get("@seek").should("have.been.calledOnceWithExactly", 6.1);
+    cy.get('[aria-label="Volume"]').focus();
+    cy.press(Cypress.Keyboard.Keys.LEFT);
+    cy.get("@volume").should("have.been.calledOnceWithExactly", 0.49);
   });
 });

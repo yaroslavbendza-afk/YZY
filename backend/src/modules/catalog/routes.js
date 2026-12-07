@@ -1,22 +1,23 @@
 import { Router } from "express";
-import { tracks } from "./catalog.js";
-
-export const trackRoutes = Router();
-
-trackRoutes.get("/", (req, res) => {
-  const { q, genre: genreQuery } = req.query;
-  const search = normalize(q);
-  const genre = normalize(genreQuery);
-  const foundTracks = tracks.filter((track) => {
-    const matchesGenre =
-      !genre || genre === "all" || track.genre.toLowerCase() === genre;
-    const matchesSearch = [track.title, track.artist, track.genre].some(
-      (value) => value.toLowerCase().includes(search),
-    );
-    return matchesGenre && matchesSearch;
+export function createTrackRoutes(store) {
+  const router = Router();
+  router.get("/", async (req, res) => {
+    const { q, genre: genreQuery } = req.query;
+    const search = normalize(q);
+    const genre = normalize(genreQuery);
+    const tracks = await store.listTracks();
+    const foundTracks = tracks.filter((track) => {
+      const matchesGenre =
+        !genre || genre === "all" || track.genre.toLowerCase() === genre;
+      const matchesSearch = [track.title, track.artist, track.genre].some(
+        (value) => value.toLowerCase().includes(search),
+      );
+      return matchesGenre && matchesSearch;
+    });
+    res.json({ tracks: foundTracks });
   });
-  res.json({ tracks: foundTracks });
-});
+  return router;
+}
 
 function normalize(value) {
   const first = Array.isArray(value) ? value[0] : value;

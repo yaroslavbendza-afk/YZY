@@ -92,6 +92,30 @@ describe("AuthModal", () => {
     cy.get("@demo").should("have.been.calledOnce");
     cy.get("@complete").should("have.been.calledOnceWithExactly", user);
   });
+
+  it("shows a demo login failure and allows a second attempt", () => {
+    const demo = cy.stub().as("demo");
+    demo.onFirstCall().rejects(new Error("Demo unavailable."));
+    demo.onSecondCall().resolves(user);
+    const complete = cy.stub().as("complete");
+    mountAuth(<AuthModal isPage onLogin={complete} />, { loginDemo: demo });
+
+    cy.contains("button", "Continue as demo listener").click();
+    cy.get("[role=alert]").should("have.text", "Demo unavailable.");
+    cy.get("@complete").should("not.have.been.called");
+    cy.contains("button", "Continue as demo listener").click();
+    cy.get("@complete").should("have.been.calledOnceWithExactly", user);
+    cy.get("[role=alert]").should("not.exist");
+  });
+
+  it("announces a pending sign-in and disables the form actions", () => {
+    mountAuth(<AuthModal isPage />, { isPending: true });
+    cy.get("form").should("have.attr", "aria-busy", "true");
+    cy.get("#auth-email").should("be.disabled");
+    cy.get("#auth-password").should("be.disabled");
+    cy.contains("button", "Please wait").should("be.disabled");
+    cy.contains("button", "Continue as demo listener").should("be.disabled");
+  });
 });
 
 describe("AuthPage", () => {

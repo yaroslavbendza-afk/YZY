@@ -8,7 +8,7 @@ import {
   checkOrigin,
 } from "./http/validation.js";
 import { createAuth } from "./modules/auth/routes.js";
-import { trackRoutes } from "./modules/catalog/routes.js";
+import { createTrackRoutes } from "./modules/catalog/routes.js";
 import { createLikeRoutes } from "./modules/library/likes.js";
 import { createPlaylistRoutes } from "./modules/library/playlists.js";
 import { createStemJobs } from "./modules/stems/jobs.js";
@@ -17,9 +17,9 @@ import { openStore } from "./storage/json-store.js";
 
 export function createApiServer({
   dataFile,
+  store = openStore(dataFile),
   stemJobs = createStemJobs(),
 } = {}) {
-  const store = openStore(dataFile);
   const auth = createAuth(store);
   const app = express();
   app.disable("x-powered-by");
@@ -39,7 +39,7 @@ export function createApiServer({
     checkJsonObject,
   );
   app.use("/api/auth", auth.router);
-  app.use("/api/tracks", trackRoutes);
+  app.use("/api/tracks", createTrackRoutes(store));
   app.use("/api/playlists", createPlaylistRoutes(store, auth.requireUser));
   app.use("/api/likes", createLikeRoutes(store, auth.requireUser));
 
