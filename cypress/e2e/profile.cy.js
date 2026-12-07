@@ -40,4 +40,29 @@ describe("Protected profile", () => {
     cy.get("header").contains("button", "Log Out").click();
     cy.location("pathname").should("eq", "/auth");
   });
+
+  it("returns to the requested profile after the server ends the current session", () => {
+    cy.request("POST", "/api/auth/login", firstAccount)
+      .its("status")
+      .should("eq", 200);
+    cy.intercept("GET", "/api/likes").as("loadFavorites");
+    cy.intercept("POST", "/api/playlists").as("createPlaylist");
+    cy.visit("/profile?tab=account");
+    cy.contains("main h1", "Profile").should("be.visible");
+    cy.wait("@loadFavorites").its("response.statusCode").should("eq", 200);
+
+    // Simulate signing out from a second tab while the profile is still open.
+    cy.request("POST", "/api/auth/logout").its("status").should("eq", 204);
+    cy.get('[aria-label="Create playlist"]').click();
+    cy.wait("@createPlaylist").its("response.statusCode").should("eq", 401);
+    cy.location("pathname").should("eq", "/auth");
+    cy.contains("main h1", "Log in to keep listening").should("be.visible");
+
+    cy.get("#auth-email").type(firstAccount.email);
+    cy.get("#auth-password").type(firstAccount.password, { log: false });
+    cy.contains("main button", /^Log In$/).click();
+    cy.location("pathname").should("eq", "/profile");
+    cy.location("search").should("eq", "?tab=account");
+    cy.contains("main dd", firstAccount.email).should("be.visible");
+  });
 });
