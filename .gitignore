@@ -1,4 +1,3 @@
-# Logs
 logs
 *.log
 npm-debug.log*
@@ -10,11 +9,16 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+backend/data/
+server/data/
 cypress/screenshots
 cypress/videos
 *.local
 
-# Editor directories and files
+.tmp/
+.mcp.json
+
+
 .vscode/*
 !.vscode/extensions.json
 .idea

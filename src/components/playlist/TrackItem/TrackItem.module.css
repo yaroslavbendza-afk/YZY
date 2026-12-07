@@ -5,18 +5,41 @@
   cursor: pointer;
   transition:
     transform 0.15s ease,
-    opacity 0.2s ease;
+    background-color 0.2s ease;
   min-width: 0;
   border-radius: var(--radius-md);
-  padding: 6px;
+  padding: 8px;
 }
 
-.gridCard:hover {
+.gridCard:hover,
+.gridCard:focus-within {
+  background-color: var(--bg-card-hover);
   transform: translateY(-2px);
 }
 
+.selectionArea {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  border-radius: var(--radius-md);
+}
+
+.selectionArea:focus-visible,
+.listRow:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.listContainer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .gridCardActive {
-  background-color: #141414;
+  background-color: var(--bg-surface-elevated);
 }
 
 .gridCoverWrapper {
@@ -47,6 +70,7 @@
 }
 
 .gridCard:hover .playOverlay,
+.gridCard:focus-within .playOverlay,
 .gridCardActive .playOverlay {
   opacity: 1;
 }
@@ -67,12 +91,13 @@
   transition: transform 0.15s ease;
 }
 
-.gridCard:hover .playOverlayBtn {
+.gridCard:hover .playOverlayBtn,
+.gridCard:focus-within .playOverlayBtn {
   transform: scale(1);
 }
 
 .gridTitle {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-primary);
   white-space: nowrap;
@@ -91,7 +116,9 @@
 
 .listRow {
   display: grid;
-  grid-template-columns: 32px 42px 1fr 140px 60px;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: 32px 42px minmax(0, 1fr) 100px 48px;
   align-items: center;
   gap: 16px;
   padding: 8px 12px;
@@ -102,6 +129,11 @@
 
 .listRow:hover {
   background-color: #141414;
+}
+
+.gridCard[data-playable="false"],
+.listRow[data-playable="false"] {
+  cursor: default;
 }
 
 .listRowActive {
@@ -177,4 +209,37 @@
   font-size: 12px;
   color: var(--text-muted);
   text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .listRow {
+    grid-template-columns: 24px 42px minmax(0, 1fr) 45px;
+    gap: 8px;
+    padding: 8px 4px;
+  }
+
+  .listGenre {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .listRow {
+    grid-template-columns: 32px minmax(0, 1fr) 34px;
+    gap: 8px;
+  }
+
+  .trackIndex {
+    display: none;
+  }
+
+  .listCoverWrapper {
+    width: 32px;
+    height: 32px;
+  }
+
+  .gridCard {
+    padding: 4px;
+  }
 }
