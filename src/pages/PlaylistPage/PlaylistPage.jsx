@@ -1,86 +1,131 @@
-import { useParams } from "react-router";
-import { mockPlaylists } from "../../data/mockPlaylists";
+import { useState } from "react";
+import { Link, useParams } from "react-router";
 import NotFoundPage from "../NotFoundPage/NotFoundPage";
 import TrackItem from "../../components/playlist/TrackItem/TrackItem";
+import RequestState from "../../components/ui/RequestState/RequestState";
+import { isPlayableTrack } from "../../hooks/playerState.js";
 import styles from "./PlaylistPage.module.css";
 
-const playlistTracks = [
-  {
-    id: "1",
-    index: "01",
-    title: "Guilt Trip",
-    artist: "Kanye West",
-    genre: "CLASSICS",
-    duration: "4:03",
-    imageSrc: "/assets/images/guilt-trip.jpg",
-  },
-  {
-    id: "2",
-    index: "02",
-    title: "Rockstar Made",
-    artist: "Playboi Carti",
-    genre: "RAP",
-    duration: "3:07",
-    imageSrc: "/assets/images/rockstar-made.jpg",
-  },
-  {
-    id: "3",
-    index: "03",
-    title: "Relevant",
-    artist: "Lil Uzi Vert",
-    genre: "TRAP",
-    duration: "2:02",
-    imageSrc: "/assets/images/relevant.jpg",
-  },
-  {
-    id: "4",
-    index: "04",
-    title: "RATHER LIE",
-    artist: "Playboi Carti",
-    genre: "RAP",
-    duration: "3:21",
-    imageSrc: "/assets/images/rather-lie.jpg",
-  },
-  {
-    id: "5",
-    index: "05",
-    title: "Flashing Lights",
-    artist: "Kanye West",
-    genre: "CLASSICS",
-    duration: "3:57",
-    imageSrc: "/assets/images/flashing-lights.jpg",
-  },
-  {
-    id: "6",
-    index: "06",
-    title: "You Broke My Heart",
-    artist: "Drake",
-    genre: "HIP-HOP",
-    duration: "2:56",
-    imageSrc: "/assets/images/you-broke-my-heart.jpg",
-  },
-];
+function PlaylistEditor({ playlist, isPending, onSave, onCancel }) {
+  const [title, setTitle] = useState(playlist.title);
+  const [description, setDescription] = useState(playlist.description || "");
+  const [error, setError] = useState(null);
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!title.trim()) {
+      setError("Enter a playlist name.");
+      return;
+    }
+    setError(null);
+    try {
+      await onSave(playlist.id, {
+        title: title.trim(),
+        description: description.trim(),
+      });
+      onCancel();
+    } catch (failure) {
+      setError(failure.message);
+    }
+  };
+  return (
+    <form className={styles.editor} onSubmit={submit}>
+      <label htmlFor="playlist-name">Playlist name</label>
+      <input
+        id="playlist-name"
+        value={title}
+        onChange={(event) => setTitle(event.target.value)}
+        required
+        maxLength={100}
+        autoFocus
+      />
+      <label htmlFor="playlist-description">Description</label>
+      <textarea
+        id="playlist-description"
+        value={description}
+        onChange={(event) => setDescription(event.target.value)}
+        maxLength={500}
+      />
+      {error && <p role="alert">{error}</p>}
+      <div className={styles.actionsBar}>
+        <button
+          className={styles.playAllBtn}
+          type="submit"
+          disabled={isPending}
+        >
+          {isPending ? "Saving…" : "Save changes"}
+        </button>
+        <button
+          className={styles.secondaryBtn}
+          type="button"
+          disabled={isPending}
+          onClick={onCancel}
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
 
 export default function PlaylistPage({
   currentTrack = null,
+  queueTrackIds = [],
   isPlaying = false,
   onPlayTrack,
-  playlists = mockPlaylists,
+  onTogglePlay,
+  playlists = [],
+  tracks: catalog = [],
+  likedTrackIds = [],
+  onToggleLike,
+  onAddToPlaylist,
+  isPending,
+  isLoading,
+  error,
+  onRetry,
+  onUpdatePlaylist,
+  onDeletePlaylist,
+  onRemoveTrack,
 }) {
   const { playlistId } = useParams();
+  const [editingId, setEditingId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+  const [actionError, setActionError] = useState(null);
   const playlist = playlists.find((item) => item.id === playlistId);
+  if (isLoading || error)
+    return (
+      <main className={styles.page}>
+        <RequestState isLoading={isLoading} error={error} onRetry={onRetry} />
+      </main>
+    );
   if (!playlist) return <NotFoundPage isPlaylist />;
 
-  const displayTitle = playlist.title;
-  const displayCount = playlist.songCount;
-  const displayCover = playlist?.imageSrc || "/assets/images/guilt-trip.jpg";
-  const tracks = playlistTracks.slice(0, displayCount);
-
+  const tracks = playlist.trackIds
+    .map((id) => catalog.find((track) => track.id === id))
+    .filter(Boolean);
+  const duration = tracks.reduce((total, track) => {
+    const [minutes, seconds] = track.duration.split(":").map(Number);
+    return total + minutes * 60 + seconds;
+  }, 0);
+  const playableTracks = tracks.filter(isPlayableTrack);
+  const isThisQueue =
+    playableTracks.length === queueTrackIds.length &&
+    playableTracks.every((track, index) => track.id === queueTrackIds[index]);
   const isPlayingThisPlaylist =
-    isPlaying && tracks.some((t) => t.id === currentTrack?.id);
-
+    isPlaying &&
+    isThisQueue &&
+    playableTracks.some((track) => track.id === currentTrack?.id);
   const handlePlayAll = () => {
-    if (tracks.length && onPlayTrack) onPlayTrack(tracks[0]);
+    if (isThisQueue && currentTrack) onTogglePlay();
+    else if (playableTracks.length)
+      onPlayTrack(playableTracks[0], playableTracks);
+  };
+  const perform = async (action) => {
+    setActionError(null);
+    try {
+      await action();
+    } catch (failure) {
+      setActionError(failure.message);
+    }
   };
 
   return (
@@ -88,95 +133,126 @@ export default function PlaylistPage({
       <header className={styles.hero}>
         <div className={styles.cover}>
           <img
-            src={displayCover}
-            alt={`${displayTitle} cover`}
+            src={playlist.imageSrc}
+            alt={`${playlist.title} cover`}
             className={styles.coverImg}
           />
         </div>
-
         <div className={styles.meta}>
           <span className={styles.typeBadge}>PLAYLIST</span>
-          <h1 className={styles.title}>{displayTitle}</h1>
+          <h1 className={styles.title}>{playlist.title}</h1>
           <p className={styles.description}>
-            The ultimate soundtrack for highway journeys, rap anthems and high
-            energy beats.
+            {playlist.description ||
+              "Your personal collection of favorite songs."}
           </p>
           <div className={styles.details}>
-            <strong>YZY Curated</strong>
+            <strong>
+              {playlist.editable ? "Your playlist" : "YZY Curated"}
+            </strong>
             <span>•</span>
-            <span>{displayCount} songs</span>
+            <span>{tracks.length} songs</span>
             <span>•</span>
-            <span>{tracks.length ? "19 min 26 sec" : "0 min"}</span>
+            <span>
+              {Math.floor(duration / 60)} min
+              {duration % 60 ? ` ${duration % 60} sec` : ""}
+            </span>
           </div>
         </div>
       </header>
-
       <div className={styles.actionsBar}>
         <button
           type="button"
           onClick={handlePlayAll}
           className={styles.playAllBtn}
-          disabled={tracks.length === 0}
+          disabled={!playableTracks.length}
         >
-          {isPlayingThisPlaylist ? (
-            <>
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <rect x="6" y="4" width="4" height="16" rx="1" />
-                <rect x="14" y="4" width="4" height="16" rx="1" />
-              </svg>
-              Pause
-            </>
-          ) : (
-            <>
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <polygon points="6 4 20 12 6 20 6 4" />
-              </svg>
-              Play All
-            </>
-          )}
+          {isPlayingThisPlaylist ? "Pause" : "Play All"}
         </button>
+        {playlist.editable && (
+          <>
+            <button
+              type="button"
+              className={styles.secondaryBtn}
+              disabled={isPending}
+              onClick={() => setEditingId(playlist.id)}
+            >
+              Rename playlist
+            </button>
+            <button
+              type="button"
+              className={styles.secondaryBtn}
+              disabled={isPending}
+              onClick={() => setDeletingId(playlist.id)}
+            >
+              Delete playlist
+            </button>
+          </>
+        )}
       </div>
-
+      {editingId === playlist.id && (
+        <PlaylistEditor
+          key={playlist.id}
+          playlist={playlist}
+          isPending={isPending}
+          onSave={onUpdatePlaylist}
+          onCancel={() => setEditingId(null)}
+        />
+      )}
+      {deletingId === playlist.id && (
+        <div className={styles.confirm}>
+          <p>Delete “{playlist.title}” from your library?</p>
+          <button
+            className={styles.secondaryBtn}
+            type="button"
+            disabled={isPending}
+            onClick={() => perform(() => onDeletePlaylist(playlist.id))}
+          >
+            Delete permanently
+          </button>
+          <button
+            className={styles.secondaryBtn}
+            type="button"
+            disabled={isPending}
+            onClick={() => setDeletingId(null)}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+      {actionError && <p role="alert">{actionError}</p>}
       <section className={styles.tracksSection} aria-label="Tracks in playlist">
         <h2 className={styles.sectionTitle}>Tracks</h2>
-
-        <div className={styles.tableHeader}>
-          <span>#</span>
-          <span>Cover</span>
-          <span>Title</span>
-          <span className={styles.alignRight}>Genre</span>
-          <span className={styles.alignRight}>Time</span>
-        </div>
-
         <div className={styles.tracksList}>
-          {tracks.length === 0 && (
+          {!tracks.length && (
             <p>
-              This playlist is empty. Add your favorite songs to get started.
+              This playlist is empty.{" "}
+              <Link className={styles.secondaryBtn} to="/search">
+                Find songs to add
+              </Link>
             </p>
           )}
-          {tracks.map((t) => (
+          {tracks.map((track, index) => (
             <TrackItem
-              key={t.id}
-              trackIndex={t.index}
-              title={t.title}
-              artist={t.artist}
-              genre={t.genre}
-              duration={t.duration}
-              imageSrc={t.imageSrc}
+              key={track.id}
+              {...track}
+              trackIndex={String(index + 1).padStart(2, "0")}
               viewMode="list"
-              isActive={currentTrack?.id === t.id}
-              isPlaying={isPlaying && currentTrack?.id === t.id}
-              onSelect={() => onPlayTrack && onPlayTrack(t)}
+              isActive={currentTrack?.id === track.id}
+              isPlaying={isPlayingThisPlaylist && currentTrack?.id === track.id}
+              onSelect={
+                isPlayableTrack(track)
+                  ? () => onPlayTrack(track, playableTracks)
+                  : undefined
+              }
+              isLiked={likedTrackIds.includes(track.id)}
+              onToggleLike={() => onToggleLike(track)}
+              onAddToPlaylist={() => onAddToPlaylist(track)}
+              onRemove={
+                playlist.editable
+                  ? () => perform(() => onRemoveTrack(playlist.id, track.id))
+                  : undefined
+              }
+              isPending={isPending}
             />
           ))}
         </div>
