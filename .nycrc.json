@@ -1,8 +1,0 @@
-{
-  "all": true,
-  "include": ["src/**/*.jsx"],
-  "exclude": ["src/app/main.jsx"],
-  "extension": [".jsx"],
-  "temp-dir": ".nyc_output/components",
-  "reporter": ["text-summary"]
-}
