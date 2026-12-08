@@ -433,6 +433,39 @@ test("data survives a new API instance; demo login and cross-origin protection w
   assert.ok(!stored.includes("listener@yzy.music"));
 });
 
+test("the configured HTTPS frontend can sign in and save a playlist through the proxy", async (t) => {
+  const previousOrigin = process.env.FRONTEND_ORIGIN;
+  const origin = "https://yzy-lab9.vercel.app";
+  process.env.FRONTEND_ORIGIN = `${origin}/`;
+  t.after(() => {
+    if (previousOrigin === undefined) delete process.env.FRONTEND_ORIGIN;
+    else process.env.FRONTEND_ORIGIN = previousOrigin;
+  });
+
+  const { client } = await fixture();
+  const listener = client();
+  const headers = { Origin: origin };
+  const demo = await listener.request("/auth/demo", {
+    method: "POST",
+    headers,
+  });
+  assert.equal(demo.status, 200);
+
+  const saved = await listener.request("/playlists", {
+    method: "POST",
+    body: { title: "Hosted playlist" },
+    headers,
+  });
+  assert.equal(saved.status, 201);
+  assert.equal(saved.data.playlist.title, "Hosted playlist");
+
+  const blocked = await listener.request("/playlists", {
+    method: "POST",
+    headers: { Origin: "https://other-site.example" },
+  });
+  assert.equal(blocked.status, 403);
+});
+
 test("registration signs in, isolates playlists, persists accounts and revokes logout sessions", async () => {
   const setup = await fixture();
   const listener = setup.client();
