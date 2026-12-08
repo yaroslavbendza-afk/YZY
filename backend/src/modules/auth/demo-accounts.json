@@ -1,0 +1,14 @@
+[
+  {
+    "id": "demo-listener",
+    "name": "Demo Listener",
+    "email": "listener@yzy.music",
+    "password": "demo1234"
+  },
+  {
+    "id": "second-listener",
+    "name": "Second Listener",
+    "email": "second@yzy.music",
+    "password": "demo1234"
+  }
+]
