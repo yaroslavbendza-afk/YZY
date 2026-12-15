@@ -19,6 +19,17 @@
   flex-direction: column;
 }
 
+.contentArea > main {
+  animation: pageEnter 240ms ease-out;
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0.6;
+    transform: translateY(6px);
+  }
+}
+
 .notice {
   display: flex;
   justify-content: space-between;

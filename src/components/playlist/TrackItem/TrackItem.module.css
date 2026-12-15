@@ -56,6 +56,17 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: transform 260ms ease-out;
+}
+
+.gridCard:focus-within .gridCoverImg {
+  transform: scale(1.05);
+}
+
+@media (hover: hover) {
+  .gridCard:hover .gridCoverImg {
+    transform: scale(1.05);
+  }
 }
 
 .playOverlay {
@@ -150,6 +161,26 @@
 
 .playingIndicator {
   color: var(--accent-white);
+}
+
+.playingIndicator rect {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: trackLevel 850ms ease-in-out infinite alternate;
+}
+
+.playingIndicator rect:nth-child(2) {
+  animation-delay: -300ms;
+}
+
+.playingIndicator rect:nth-child(3) {
+  animation-delay: -550ms;
+}
+
+@keyframes trackLevel {
+  from {
+    transform: scaleY(0.35);
+  }
 }
 
 .listCoverWrapper {

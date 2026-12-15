@@ -14,7 +14,7 @@ export default function RequestState({ isLoading, error, onRetry }) {
     );
   if (isLoading)
     return (
-      <p className={styles.state} role="status">
+      <p className={`${styles.state} ${styles.loading}`} role="status">
         Loading…
       </p>
     );

@@ -65,8 +65,9 @@ export default function TrackItem({
                 className={styles.playingIndicator}
                 aria-hidden="true"
               >
-                <rect x="4" y="4" width="4" height="16" />
-                <rect x="16" y="4" width="4" height="16" />
+                <rect x="2" y="10" width="4" height="10" rx="1" />
+                <rect x="10" y="4" width="4" height="16" rx="1" />
+                <rect x="18" y="7" width="4" height="13" rx="1" />
               </svg>
             ) : (
               trackIndex
