@@ -15,6 +15,7 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
+  min-width: 0;
   gap: 24px;
 }
 
@@ -22,11 +23,12 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  min-width: 220px;
+  min-width: calc(var(--sidebar-width) - 48px);
+  flex-shrink: 0;
 }
 
 .logo {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.04em;
   color: var(--text-primary);
@@ -50,8 +52,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
   border-radius: var(--radius-full);
   background-color: transparent;
   color: var(--text-secondary);
@@ -72,6 +75,7 @@
 
 .searchForm {
   flex: 1;
+  min-width: 0;
   max-width: 480px;
   position: relative;
 }
@@ -89,6 +93,8 @@
 
 .searchInput {
   width: 100%;
+  min-width: 0;
+  height: 40px;
   background-color: var(--bg-input);
   border: 1px solid var(--border-medium);
   border-radius: var(--radius-full);
@@ -96,7 +102,9 @@
   color: var(--text-primary);
   font-size: 13px;
   outline: none;
-  transition: border-color 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
 }
 
 .searchInput::placeholder {
@@ -104,25 +112,28 @@
 }
 
 .searchInput:focus {
-  border-color: var(--border-strong);
+  border-color: var(--text-secondary);
+  background-color: var(--bg-surface-elevated);
 }
 
 .rightGroup {
   display: flex;
   align-items: center;
   gap: 20px;
+  flex-shrink: 0;
 }
 
 .navLinks {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 20px;
 }
 
 .navLink {
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 500;
+  white-space: nowrap;
   transition: color 0.2s ease;
 }
 
@@ -140,20 +151,22 @@
   display: flex;
   align-items: center;
   gap: 16px;
+  min-width: 0;
 }
 
 .signUpBtn {
-  color: var(--text-primary);
+  color: var(--text-secondary);
   font-size: 13px;
   font-weight: 600;
   transition: opacity 0.2s ease;
   background: none;
   border: none;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .signUpBtn:hover {
-  opacity: 0.8;
+  color: var(--text-primary);
 }
 
 .logInBtn {
@@ -161,10 +174,11 @@
   color: var(--accent-black);
   font-size: 13px;
   font-weight: 700;
-  padding: 9px 24px;
+  padding: 10px 26px;
   border-radius: var(--radius-full);
   border: none;
   cursor: pointer;
+  white-space: nowrap;
   transition: opacity 0.2s ease;
 }
 
@@ -176,6 +190,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
 }
 
 .userName {
@@ -186,6 +201,10 @@
   border: 1px solid #282828;
   padding: 6px 14px;
   border-radius: var(--radius-full);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .logoutBtn {
@@ -194,14 +213,16 @@
   background: none;
   border: none;
   cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
   transition: color 0.15s ease;
 }
 
 .logoutBtn:hover {
-  color: #ef4444;
+  color: var(--text-primary);
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1200px) {
   .navLinks {
     display: none;
   }
@@ -216,6 +237,13 @@
   }
   .brandGroup {
     min-width: auto;
+    gap: 12px;
+  }
+  .nav {
+    gap: 12px;
+  }
+  .rightGroup {
+    gap: 0;
   }
   .searchInput {
     padding: 7px 14px 7px 34px;
@@ -225,10 +253,53 @@
     left: 10px;
   }
   .logInBtn {
-    padding: 7px 16px;
+    padding: 10px 18px;
     font-size: 12px;
   }
   .signUpBtn {
-    display: none;
+    font-size: 12px;
+  }
+  .authGroup {
+    gap: 10px;
+  }
+  .userName {
+    max-width: 110px;
+  }
+}
+
+@media (max-width: 480px) {
+  .header {
+    padding: 0 12px;
+  }
+  .nav {
+    gap: 8px;
+  }
+  .brandGroup {
+    gap: 8px;
+  }
+  .logo {
+    font-size: 20px;
+  }
+  .homeIconBtn {
+    width: 30px;
+    height: 30px;
+  }
+  .searchInput {
+    height: 36px;
+    padding-right: 8px;
+  }
+  .userProfile {
+    gap: 6px;
+  }
+  .userName {
+    max-width: 76px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .logoutBtn {
+    font-size: 11px;
+  }
+  .logInBtn {
+    padding: 9px 14px;
   }
 }

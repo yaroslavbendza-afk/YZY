@@ -5,19 +5,20 @@
   --bg-player: #000000;
   --bg-surface: #121212;
   --bg-surface-elevated: #181818;
+  --bg-surface-hover: #202020;
   --bg-card: #0e0e10;
   --bg-card-hover: #181818;
   --bg-input: #121212;
 
   --text-primary: #ffffff;
   --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
-  --text-dimmed: #52525b;
+  --text-muted: #8b8b93;
+  --text-dimmed: #686870;
 
   --accent-white: #ffffff;
   --accent-black: #000000;
 
-  --border-subtle: #1c1c1f;
+  --border-subtle: #202023;
   --border-medium: #27272a;
   --border-strong: #3f3f46;
 
@@ -27,10 +28,16 @@
   --radius-full: 9999px;
 
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue",
     Arial, sans-serif;
 
   --sidebar-width: 250px;
   --header-height: 64px;
   --player-height: 80px;
+}
+
+@media (max-width: 768px) {
+  :root {
+    --player-height: 72px;
+  }
 }

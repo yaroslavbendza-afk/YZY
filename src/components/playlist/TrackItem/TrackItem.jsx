@@ -1,3 +1,4 @@
+﻿import TrackActions from "../TrackActions/TrackActions";
 import styles from "./TrackItem.module.css";
 
 export default function TrackItem({
@@ -11,114 +12,127 @@ export default function TrackItem({
   isActive = false,
   isPlaying = false,
   onSelect,
+  isLiked = false,
+  onToggleLike,
+  onAddToPlaylist,
+  onRemove,
+  isPending = false,
 }) {
+  const playLabel = `${isActive && isPlaying ? "Pause" : "Play"} ${title}`;
+  const selectionProps = {
+    onClick: onSelect,
+    role: "button",
+    tabIndex: 0,
+    "aria-label": playLabel,
+    onKeyDown: (event) => {
+      if (
+        event.target === event.currentTarget &&
+        (event.key === "Enter" || event.key === " ")
+      ) {
+        event.preventDefault();
+        onSelect?.();
+      }
+    },
+  };
+  const actions = (
+    <TrackActions
+      title={title}
+      isLiked={isLiked}
+      onToggleLike={onToggleLike}
+      onAddToPlaylist={onAddToPlaylist}
+      onRemove={onRemove}
+      isPending={isPending}
+    />
+  );
+
   if (viewMode === "list") {
     return (
-      <article
-        className={`${styles.listRow} ${isActive ? styles.listRowActive : ""}`}
-        onClick={onSelect}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onSelect && onSelect();
-          }
-        }}
-      >
-        <span className={styles.trackIndex}>
-          {isActive && isPlaying ? (
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              className={styles.playingIndicator}
+      <div className={styles.listContainer}>
+        <article
+          className={`${styles.listRow} ${isActive ? styles.listRowActive : ""}`}
+          {...selectionProps}
+        >
+          <span className={styles.trackIndex}>
+            {isActive && isPlaying ? (
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                className={styles.playingIndicator}
+                aria-hidden="true"
+              >
+                <rect x="4" y="4" width="4" height="16" />
+                <rect x="16" y="4" width="4" height="16" />
+              </svg>
+            ) : (
+              trackIndex
+            )}
+          </span>
+          <div className={styles.listCoverWrapper}>
+            <img
+              src={imageSrc}
+              alt={`${title} cover`}
+              className={styles.listCoverImg}
+              loading="lazy"
+            />
+          </div>
+          <div className={styles.listMeta}>
+            <h4
+              className={`${styles.listTitle} ${isActive ? styles.textActive : ""}`}
             >
-              <rect x="4" y="4" width="4" height="16" />
-              <rect x="16" y="4" width="4" height="16" />
-            </svg>
-          ) : (
-            trackIndex
-          )}
-        </span>
-        <div className={styles.listCoverWrapper}>
-          <img
-            src={imageSrc}
-            alt={`${title} cover`}
-            className={styles.listCoverImg}
-            loading="lazy"
-          />
-        </div>
-        <div className={styles.listMeta}>
-          <h4
-            className={`${styles.listTitle} ${isActive ? styles.textActive : ""}`}
-          >
-            {title}
-          </h4>
-          <span className={styles.listArtist}>{artist}</span>
-        </div>
-        <span className={styles.listGenre}>{genre}</span>
-        <time className={styles.listDuration}>{duration}</time>
-      </article>
+              {title}
+            </h4>
+            <span className={styles.listArtist}>{artist}</span>
+          </div>
+          <span className={styles.listGenre}>{genre}</span>
+          <time className={styles.listDuration}>{duration}</time>
+        </article>
+        {actions}
+      </div>
     );
   }
 
   return (
-    <article
+    <div
       className={`${styles.gridCard} ${isActive ? styles.gridCardActive : ""}`}
-      onClick={onSelect}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onSelect && onSelect();
-        }
-      }}
     >
-      <div className={styles.gridCoverWrapper}>
-        <img
-          src={imageSrc}
-          alt={`${title} cover`}
-          className={styles.gridCoverImg}
-          loading="lazy"
-        />
-        <div className={styles.playOverlay}>
-          <button
-            type="button"
-            className={styles.playOverlayBtn}
-            aria-label={`Play ${title}`}
-          >
-            {isActive && isPlaying ? (
+      <article className={styles.selectionArea} {...selectionProps}>
+        <div className={styles.gridCoverWrapper}>
+          <img
+            src={imageSrc}
+            alt={`${title} cover`}
+            className={styles.gridCoverImg}
+            loading="lazy"
+          />
+          <div className={styles.playOverlay} aria-hidden="true">
+            <span className={styles.playOverlayBtn}>
               <svg
                 width="16"
                 height="16"
                 viewBox="0 0 24 24"
                 fill="currentColor"
               >
-                <rect x="6" y="4" width="4" height="16" />
-                <rect x="14" y="4" width="4" height="16" />
+                {isActive && isPlaying ? (
+                  <>
+                    <rect x="6" y="4" width="4" height="16" />
+                    <rect x="14" y="4" width="4" height="16" />
+                  </>
+                ) : (
+                  <polygon points="6 4 20 12 6 20 6 4" />
+                )}
               </svg>
-            ) : (
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <polygon points="6 4 20 12 6 20 6 4" />
-              </svg>
-            )}
-          </button>
+            </span>
+          </div>
         </div>
-      </div>
-      <h4
-        className={`${styles.gridTitle} ${isActive ? styles.textActive : ""}`}
-      >
-        {title}
-      </h4>
-      <span className={styles.gridArtist}>{artist}</span>
-    </article>
+        <h4
+          className={`${styles.gridTitle} ${isActive ? styles.textActive : ""}`}
+        >
+          {title}
+        </h4>
+        <span className={styles.gridArtist}>{artist}</span>
+      </article>
+      {actions}
+    </div>
   );
 }

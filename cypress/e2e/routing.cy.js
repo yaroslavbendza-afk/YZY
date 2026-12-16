@@ -1,3 +1,5 @@
+import { prepareMockAccount } from "./mock-account";
+
 describe("URL routing", () => {
   it("supports browser back and forward without reloading the app", () => {
     cy.visit("/");
@@ -20,10 +22,11 @@ describe("URL routing", () => {
     cy.get("main h1").should("have.text", "Redesign Demo");
     cy.reload();
     cy.get("main h1").should("have.text", "Redesign Demo");
-    cy.get('aside a[href="/playlist/p1"]').click();
+    cy.get('aside nav a[href="/library"]').click();
+    cy.get('main a[href="/playlist/p1"]').click();
     cy.location("pathname").should("eq", "/playlist/p1");
     cy.get("main h1").should("have.text", "Roadtrip Mix");
-    cy.go("back");
+    cy.go(-2);
     cy.get("main h1").should("have.text", "Redesign Demo");
     cy.get('aside nav a[href="/library"]').click();
     cy.get("main").contains("a", "Late Night Hip-Hop").click();
@@ -54,16 +57,23 @@ describe("URL routing", () => {
     cy.location("pathname").should("eq", "/");
   });
 
-  it("reads signup mode from the URL and supports auth history", () => {
+  it("opens login and signup from the header and preserves signup on reload", () => {
     cy.visit("/");
-    cy.get('header a[href="/auth?mode=signup"]').click();
-    cy.get("main h1").should("have.text", "Create your YZY account");
+    cy.get('header a[href="/auth"]').click();
+    cy.get("main h1").should("have.text", "Log in to keep listening");
     cy.reload();
-    cy.get("main h1").should("have.text", "Create your YZY account");
-    cy.get("main").contains("button", "Log In").first().click();
-    cy.location("search").should("eq", "");
+    cy.get("main h1").should("have.text", "Log in to keep listening");
     cy.go("back");
-    cy.get("main h1").should("have.text", "Create your YZY account");
+    cy.location("pathname").should("eq", "/");
+    cy.visit("/auth?mode=signup");
+    cy.get("main h1").should("have.text", "Sign up to start listening");
+    cy.get("#auth-name").should("be.visible");
+    cy.reload();
+    cy.get("#auth-name").should("be.visible");
+    cy.get("main").contains("a", "Log In").click();
+    cy.get("#auth-name").should("not.exist");
+    cy.get('header a[href="/auth?mode=signup"]').click();
+    cy.get("#auth-name").should("be.visible");
   });
 
   it("shows recoverable 404 pages for unknown URLs and playlist IDs", () => {
@@ -86,21 +96,22 @@ describe("URL routing", () => {
     cy.get('aside nav a[href="/library"]').click();
     cy.get("footer").should("contain", "Guilt Trip");
     cy.get('footer button[aria-label="Pause"]').should("exist");
-    cy.get('aside a[href="/playlist/p1"]').click();
+    cy.get('main a[href="/playlist/p1"]').click();
     cy.get('footer button[aria-label="Pause"]').should("exist");
   });
 
   it("opens newly created playlists by ID after a reload", () => {
+    prepareMockAccount();
     cy.visit("/");
     cy.get('[aria-label="Create playlist"]').click();
     cy.location("pathname").should("match", /^\/playlist\/custom-/);
-    cy.get("main h1").should("have.text", "My Playlist #3");
+    cy.get("main h1").should("have.text", "My Playlist #1");
     cy.get("main").should("contain", "0 songs");
     cy.get("main").contains("button", "Play All").should("be.disabled");
     cy.reload();
-    cy.get("main h1").should("have.text", "My Playlist #3");
+    cy.get("main h1").should("have.text", "My Playlist #1");
     cy.get('aside nav a[href="/library"]').click();
-    cy.get("main").contains("a", "My Playlist #3").click();
-    cy.get("main h1").should("have.text", "My Playlist #3");
+    cy.get("main").contains("a", "My Playlist #1").click();
+    cy.get("main h1").should("have.text", "My Playlist #1");
   });
 });

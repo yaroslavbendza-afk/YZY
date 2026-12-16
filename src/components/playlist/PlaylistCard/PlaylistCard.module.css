@@ -2,29 +2,36 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 10px;
+  padding: 10px 8px;
   border-radius: var(--radius-sm);
   text-decoration: none;
   background: transparent;
-  border: none;
+  border: 1px solid transparent;
   cursor: pointer;
   width: 100%;
+  min-width: 0;
   text-align: left;
   font-family: inherit;
-  transition: background-color 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .card:hover,
 .active {
-  background-color: #141414;
+  background-color: var(--bg-surface);
+}
+
+.active {
+  border-color: var(--border-subtle);
 }
 
 .cover {
   width: 44px;
   height: 44px;
-  border-radius: var(--radius-sm);
-  background-color: #161616;
-  border: 1px solid #222222;
+  border-radius: 6px;
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-medium);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -35,7 +42,7 @@
 .content {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -51,4 +58,7 @@
 .subtitle {
   font-size: 11px;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

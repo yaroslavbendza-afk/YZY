@@ -1,8 +1,16 @@
 import { Link, NavLink } from "react-router";
 import PlaylistList from "../../playlist/PlaylistList/PlaylistList";
+import RequestState from "../../ui/RequestState/RequestState";
 import styles from "./Sidebar.module.css";
 
-export default function Sidebar({ playlists, onCreatePlaylist }) {
+export default function Sidebar({
+  playlists,
+  onCreatePlaylist,
+  isPending,
+  isLoading,
+  error,
+  onRetry,
+}) {
   return (
     <aside className={styles.sidebar} aria-label="Library Navigation">
       <div className={styles.libraryHeader}>
@@ -16,6 +24,7 @@ export default function Sidebar({ playlists, onCreatePlaylist }) {
         <button
           type="button"
           onClick={onCreatePlaylist}
+          disabled={isPending}
           className={styles.addButton}
           aria-label="Create playlist"
           title="Create new playlist"
@@ -100,6 +109,7 @@ export default function Sidebar({ playlists, onCreatePlaylist }) {
       </nav>
 
       <div className={styles.playlistContainer}>
+        <RequestState isLoading={isLoading} error={error} onRetry={onRetry} />
         <PlaylistList playlists={playlists} />
       </div>
 

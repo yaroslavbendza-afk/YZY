@@ -1,154 +1,72 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import TrackItem from "../../components/playlist/TrackItem/TrackItem";
+import RequestState from "../../components/ui/RequestState/RequestState";
 import styles from "./HomePage.module.css";
 
 const categories = ["All", "Rap", "Hip-Hop", "Trap", "Classics"];
 
-const popularTracks = [
-  {
-    id: "1",
-    index: "01",
-    title: "Guilt Trip",
-    artist: "Kanye West",
-    genre: "CLASSICS",
-    duration: "4:03",
-    imageSrc: "/assets/images/guilt-trip.jpg",
-  },
-  {
-    id: "2",
-    index: "02",
-    title: "Rockstar Made",
-    artist: "Playboi Carti",
-    genre: "RAP",
-    duration: "3:07",
-    imageSrc: "/assets/images/rockstar-made.jpg",
-  },
-  {
-    id: "3",
-    index: "03",
-    title: "Relevant",
-    artist: "Lil Uzi Vert",
-    genre: "TRAP",
-    duration: "2:02",
-    imageSrc: "/assets/images/relevant.jpg",
-  },
-  {
-    id: "4",
-    index: "04",
-    title: "RATHER LIE",
-    artist: "Playboi Carti",
-    genre: "RAP",
-    duration: "3:21",
-    imageSrc: "/assets/images/rather-lie.jpg",
-  },
-  {
-    id: "5",
-    index: "05",
-    title: "Flashing Lights",
-    artist: "Kanye West",
-    genre: "CLASSICS",
-    duration: "3:57",
-    imageSrc: "/assets/images/flashing-lights.jpg",
-  },
-  {
-    id: "6",
-    index: "06",
-    title: "You Broke My Heart",
-    artist: "Drake",
-    genre: "HIP-HOP",
-    duration: "2:56",
-    imageSrc: "/assets/images/you-broke-my-heart.jpg",
-  },
-];
-
-const recommendedTracks = [
-  {
-    id: "r1",
-    index: "01",
-    title: "Houdini",
-    artist: "Eminem",
-    genre: "RAP",
-    duration: "3:47",
-    imageSrc: "/assets/images/houdini.jpg",
-  },
-  {
-    id: "r2",
-    index: "02",
-    title: "A Milli",
-    artist: "Lil Wayne",
-    genre: "CLASSICS",
-    duration: "3:41",
-    imageSrc: "/assets/images/a-milli.jpg",
-  },
-  {
-    id: "r3",
-    index: "03",
-    title: "FE!N",
-    artist: "Travis Scott ft. Playboi Carti",
-    genre: "TRAP",
-    duration: "3:11",
-    imageSrc: "/assets/images/fein.jpg",
-  },
-  {
-    id: "r4",
-    index: "04",
-    title: "Not Like Us",
-    artist: "Kendrick Lamar",
-    genre: "HIP-HOP",
-    duration: "4:34",
-    imageSrc: "/assets/images/not-like-us.jpg",
-  },
-  {
-    id: "r5",
-    index: "05",
-    title: "Like That",
-    artist: "Future & Metro Boomin",
-    genre: "TRAP",
-    duration: "4:27",
-    imageSrc: "/assets/images/like-that.jpg",
-  },
-  {
-    id: "r6",
-    index: "06",
-    title: "fukumean",
-    artist: "Gunna",
-    genre: "TRAP",
-    duration: "2:05",
-    imageSrc: "/assets/images/fukumean.jpg",
-  },
-];
-
 export default function HomePage({
   currentTrack = null,
+  queueTrackIds = [],
   isPlaying = false,
   onPlayTrack,
   searchQuery = "",
+  tracks = [],
+  likedTrackIds = [],
+  onToggleLike,
+  onAddToPlaylist,
+  isPending,
+  isLoading,
+  error,
+  onRetry,
 }) {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [viewMode, setViewMode] = useState("grid");
-  const [isFeaturedLiked, setIsFeaturedLiked] = useState(false);
+  const isFeaturedLiked = likedTrackIds.includes("1");
+  const popularTracks = tracks.slice(0, 6);
+  const recommendedTracks = tracks.slice(6);
 
   const filterTracks = (tracks) => {
-    return tracks.filter((t) => {
+    return tracks.filter((track) => {
       const matchesCategory =
         selectedCategory === "All" ||
-        t.genre.toLowerCase() === selectedCategory.toLowerCase();
+        track.genre.toLowerCase() === selectedCategory.toLowerCase();
       const matchesSearch =
         !searchQuery ||
-        t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        t.artist.toLowerCase().includes(searchQuery.toLowerCase());
+        track.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        track.artist.toLowerCase().includes(searchQuery.toLowerCase());
       return matchesCategory && matchesSearch;
     });
   };
 
   const visiblePopular = filterTracks(popularTracks);
   const visibleRecommended = filterTracks(recommendedTracks);
+  const visibleTracks = [...visiblePopular, ...visibleRecommended];
+  const isVisibleQueue =
+    visibleTracks.length === queueTrackIds.length &&
+    visibleTracks.every((track, index) => track.id === queueTrackIds[index]);
+  const isCatalogQueue =
+    tracks.length === queueTrackIds.length &&
+    tracks.every((track, index) => track.id === queueTrackIds[index]);
 
   const isFeaturedActive = currentTrack?.id === "1";
 
   const handleFeaturedPlay = () => {
     onPlayTrack && onPlayTrack(popularTracks[0]);
   };
+
+  if (isLoading || error)
+    return (
+      <main className={styles.page}>
+        <RequestState isLoading={isLoading} error={error} onRetry={onRetry} />
+      </main>
+    );
+  if (!tracks.length)
+    return (
+      <main className={styles.page}>
+        <h1>No songs available</h1>
+      </main>
+    );
 
   return (
     <main className={styles.page}>
@@ -175,7 +93,7 @@ export default function HomePage({
               className={styles.playBtn}
               onClick={handleFeaturedPlay}
             >
-              {isFeaturedActive && isPlaying ? (
+              {isFeaturedActive && isPlaying && isCatalogQueue ? (
                 <>
                   <svg
                     width="16"
@@ -205,7 +123,9 @@ export default function HomePage({
             <button
               type="button"
               className={`${styles.heartBtn} ${isFeaturedLiked ? styles.heartBtnActive : ""}`}
-              onClick={() => setIsFeaturedLiked((prev) => !prev)}
+              onClick={() => onToggleLike(popularTracks[0])}
+              disabled={isPending}
+              aria-pressed={isFeaturedLiked}
               aria-label="Favorite"
             >
               <svg
@@ -237,14 +157,14 @@ export default function HomePage({
         aria-label="Filters and View Controls"
       >
         <div className={styles.genreList} role="tablist">
-          {categories.map((cat) => (
+          {categories.map((category) => (
             <button
-              key={cat}
+              key={category}
               type="button"
-              className={`${styles.genreChip} ${selectedCategory === cat ? styles.activeGenre : ""}`}
-              onClick={() => setSelectedCategory(cat)}
+              className={`${styles.genreChip} ${selectedCategory === category ? styles.activeGenre : ""}`}
+              onClick={() => setSelectedCategory(category)}
             >
-              {cat}
+              {category}
             </button>
           ))}
         </div>
@@ -309,19 +229,27 @@ export default function HomePage({
               viewMode === "grid" ? styles.tracksGrid : styles.tracksList
             }
           >
-            {visiblePopular.map((t) => (
+            {visiblePopular.map((track) => (
               <TrackItem
-                key={t.id}
-                trackIndex={t.index}
-                title={t.title}
-                artist={t.artist}
-                genre={t.genre}
-                duration={t.duration}
-                imageSrc={t.imageSrc}
+                key={track.id}
+                trackIndex={track.index}
+                title={track.title}
+                artist={track.artist}
+                genre={track.genre}
+                duration={track.duration}
+                imageSrc={track.imageSrc}
                 viewMode={viewMode}
-                isActive={currentTrack?.id === t.id}
-                isPlaying={isPlaying && currentTrack?.id === t.id}
-                onSelect={() => onPlayTrack && onPlayTrack(t)}
+                isActive={currentTrack?.id === track.id}
+                isPlaying={
+                  isPlaying && isVisibleQueue && currentTrack?.id === track.id
+                }
+                onSelect={() =>
+                  onPlayTrack && onPlayTrack(track, visibleTracks)
+                }
+                isLiked={likedTrackIds.includes(track.id)}
+                onToggleLike={() => onToggleLike(track)}
+                onAddToPlaylist={() => onAddToPlaylist(track)}
+                isPending={isPending}
               />
             ))}
           </div>
@@ -349,19 +277,27 @@ export default function HomePage({
               viewMode === "grid" ? styles.tracksGrid : styles.tracksList
             }
           >
-            {visibleRecommended.map((t) => (
+            {visibleRecommended.map((track) => (
               <TrackItem
-                key={t.id}
-                trackIndex={t.index}
-                title={t.title}
-                artist={t.artist}
-                genre={t.genre}
-                duration={t.duration}
-                imageSrc={t.imageSrc}
+                key={track.id}
+                trackIndex={track.index}
+                title={track.title}
+                artist={track.artist}
+                genre={track.genre}
+                duration={track.duration}
+                imageSrc={track.imageSrc}
                 viewMode={viewMode}
-                isActive={currentTrack?.id === t.id}
-                isPlaying={isPlaying && currentTrack?.id === t.id}
-                onSelect={() => onPlayTrack && onPlayTrack(t)}
+                isActive={currentTrack?.id === track.id}
+                isPlaying={
+                  isPlaying && isVisibleQueue && currentTrack?.id === track.id
+                }
+                onSelect={() =>
+                  onPlayTrack && onPlayTrack(track, visibleTracks)
+                }
+                isLiked={likedTrackIds.includes(track.id)}
+                onToggleLike={() => onToggleLike(track)}
+                onAddToPlaylist={() => onAddToPlaylist(track)}
+                isPending={isPending}
               />
             ))}
           </div>

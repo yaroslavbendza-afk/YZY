@@ -1,0 +1,31 @@
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.button:hover,
+.button:focus-visible {
+  color: var(--text-primary);
+  border-color: var(--border-subtle);
+  background: #202020;
+}
+.button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.liked {
+  color: #ef4444;
+}

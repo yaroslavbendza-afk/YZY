@@ -19,6 +19,20 @@
   flex-direction: column;
 }
 
+.notice {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 32px;
+  background: var(--bg-surface-elevated);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.notice button {
+  color: white;
+  font-size: 20px;
+}
+
 @media (max-width: 768px) {
   .mainLayout {
     flex-direction: column;

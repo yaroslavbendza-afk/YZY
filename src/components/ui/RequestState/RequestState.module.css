@@ -1,0 +1,10 @@
+.state {
+  padding: 24px;
+  color: var(--text-secondary);
+}
+
+.state button {
+  color: var(--text-primary);
+  text-decoration: underline;
+  margin-top: 12px;
+}
