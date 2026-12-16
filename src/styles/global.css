@@ -69,6 +69,27 @@ ol {
   list-style: none;
 }
 
+dialog[open] {
+  animation: dialog-enter 220ms ease-out;
+}
+
+dialog[open]::backdrop {
+  animation: backdrop-enter 180ms ease-out;
+}
+
+@keyframes dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@keyframes backdrop-enter {
+  from {
+    opacity: 0;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

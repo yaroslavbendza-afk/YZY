@@ -3,6 +3,29 @@
   color: var(--text-secondary);
 }
 
+.loading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.loading::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--text-secondary);
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 .state button {
   color: var(--text-primary);
   text-decoration: underline;

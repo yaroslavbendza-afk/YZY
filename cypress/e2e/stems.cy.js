@@ -1,4 +1,28 @@
 describe("Stem playback", () => {
+  it("shows the server error for an invalid audio file and keeps the upload form usable", () => {
+    cy.request("POST", "/api/auth/demo");
+    cy.intercept({ method: "POST", pathname: "/api/stems/jobs" }).as("upload");
+    cy.visit("/stems");
+    cy.contains("h1", "Stem Studio").should("be.visible");
+    cy.get("#stem-track").selectFile({
+      contents: Cypress.Buffer.from(
+        "This file contains text instead of audio.",
+      ),
+      fileName: "Invalid recording.wav",
+      mimeType: "audio/wav",
+    });
+    cy.contains("button", "Split track").click();
+
+    cy.wait("@upload").its("response.statusCode").should("eq", 400);
+    cy.get('[role="alert"]').should(
+      "have.text",
+      "The upload is not a valid MP3 or WAV file.",
+    );
+    cy.get("#stem-track").should("be.enabled");
+    cy.contains("button", "Split track").should("be.enabled");
+    cy.request("/api/stems/jobs").its("body.jobs").should("be.empty");
+  });
+
   it("plays EDEN BBY and switches to its synchronized stems at the same position", () => {
     cy.viewport(1280, 820);
     cy.intercept("GET", "/assets/audio/eden-bby/original.mp3").as("original");

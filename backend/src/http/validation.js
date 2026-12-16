@@ -3,9 +3,13 @@ import { ApiError } from "./errors.js";
 export function checkOrigin(req, res, next) {
   const { host, origin } = req.headers;
   const readOnly = ["GET", "HEAD", "OPTIONS"].includes(req.method);
+  const frontend = URL.parse(process.env.FRONTEND_ORIGIN ?? "");
+  const isFrontendOrigin =
+    frontend?.protocol === "https:" && origin === frontend.origin;
   if (
     !readOnly &&
     origin &&
+    !isFrontendOrigin &&
     origin !== `http://${host}` &&
     origin !== `https://${host}`
   ) {

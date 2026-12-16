@@ -16,10 +16,10 @@ try {
   await once(api, "listening");
   process.env.API_PORT = String(api.address().port);
 
-  client = await createServer({ server: { host: "127.0.0.1", port: 5179 } });
+  client = await createServer({ server: { host: "127.0.0.1", port: 0 } });
   await client.listen();
   const baseUrl = `http://127.0.0.1:${client.httpServer.address().port}`;
-  console.log(`E2E test server: ${baseUrl} (temporary database)`);
+  console.log(`E2E test server: ${baseUrl} (temporary JSON store)`);
 
   const env = { ...process.env, CYPRESS_BASE_URL: baseUrl };
   delete env.ELECTRON_RUN_AS_NODE;
