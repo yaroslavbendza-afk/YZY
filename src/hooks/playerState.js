@@ -7,19 +7,32 @@ export const initialState = {
   isShuffle: false,
   isRepeat: false,
   speed: 1,
+  audioMode: "stems",
 };
 
-function getDuration(track) {
+export function formatTime(seconds) {
+  const time = Math.floor(seconds);
+  return `${Math.floor(time / 60)}:${String(time % 60).padStart(2, "0")}`;
+}
+
+export function getDuration(track) {
   if (!track) return 0;
+  if (Number.isFinite(track.durationSeconds)) return track.durationSeconds;
   const parts = (track.duration || "0:00").split(":");
   return Number(parts[0]) * 60 + Number(parts[1]);
 }
 
-export function playSong(state, track, tracks) {
-  if (!track) return state;
+export function isPlayableTrack(track) {
+  return Boolean(
+    track?.audioSrc || Object.values(track?.stems ?? {}).some(Boolean),
+  );
+}
 
-  let queue = tracks;
-  if (!tracks.some((song) => song.id === track.id)) {
+export function playSong(state, track, tracks) {
+  if (!isPlayableTrack(track)) return state;
+
+  let queue = tracks.filter(isPlayableTrack);
+  if (!queue.some((song) => song.id === track.id)) {
     queue = [track];
   }
 
@@ -42,7 +55,8 @@ export function playSong(state, track, tracks) {
 }
 
 export function togglePlayback(state, tracks) {
-  if (!state.currentTrack) return playSong(state, tracks[0], tracks);
+  if (!state.currentTrack)
+    return playSong(state, tracks.find(isPlayableTrack), tracks);
 
   let progress = state.progress;
   if (progress >= getDuration(state.currentTrack)) progress = 0;
@@ -51,7 +65,8 @@ export function togglePlayback(state, tracks) {
 }
 
 export function changeSong(state, direction, tracks, random = Math.random()) {
-  if (!state.currentTrack) return playSong(state, tracks[0], tracks);
+  if (!state.currentTrack)
+    return playSong(state, tracks.find(isPlayableTrack), tracks);
   if (!state.queue.length) return state;
 
   const currentIndex = state.queue.findIndex(

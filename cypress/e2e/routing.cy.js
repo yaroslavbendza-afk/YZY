@@ -1,4 +1,4 @@
-import { prepareMockAccount } from "./mock-account";
+import { prepareDemoAccount } from "./demo-account";
 
 describe("URL routing", () => {
   it("supports browser back and forward without reloading the app", () => {
@@ -37,17 +37,17 @@ describe("URL routing", () => {
 
   it("keeps both search inputs in sync with the URL, including clearing", () => {
     cy.visit("/");
-    cy.get('[aria-label="Search tracks"]').type("Kanye");
+    cy.get('[aria-label="Search tracks"]').type("EDEN");
     cy.location("pathname").should("eq", "/search");
-    cy.location("search").should("eq", "?q=Kanye");
-    cy.get('[aria-label="Search music"]').should("have.value", "Kanye");
-    cy.get('[aria-label="Search music"]').clear().type("Drake");
-    cy.get('[aria-label="Search tracks"]').should("have.value", "Drake");
+    cy.location("search").should("eq", "?q=EDEN");
+    cy.get('[aria-label="Search music"]').should("have.value", "EDEN");
+    cy.get('[aria-label="Search music"]').clear().type("Carti");
+    cy.get('[aria-label="Search tracks"]').should("have.value", "Carti");
     cy.reload();
-    cy.get('[aria-label="Search music"]').should("have.value", "Drake");
+    cy.get('[aria-label="Search music"]').should("have.value", "Carti");
     cy.get('section[aria-label="Search results"]').should(
       "contain",
-      "You Broke My Heart",
+      "EDEN BBY",
     );
     cy.get('[aria-label="Search tracks"]').clear();
     cy.location("search").should("eq", "");
@@ -94,14 +94,14 @@ describe("URL routing", () => {
       .click();
     cy.get('footer button[aria-label="Pause"]').should("exist");
     cy.get('aside nav a[href="/library"]').click();
-    cy.get("footer").should("contain", "Guilt Trip");
+    cy.get("footer").should("contain", "EDEN BBY");
     cy.get('footer button[aria-label="Pause"]').should("exist");
     cy.get('main a[href="/playlist/p1"]').click();
     cy.get('footer button[aria-label="Pause"]').should("exist");
   });
 
   it("opens newly created playlists by ID after a reload", () => {
-    prepareMockAccount();
+    prepareDemoAccount();
     cy.visit("/");
     cy.get('[aria-label="Create playlist"]').click();
     cy.location("pathname").should("match", /^\/playlist\/custom-/);

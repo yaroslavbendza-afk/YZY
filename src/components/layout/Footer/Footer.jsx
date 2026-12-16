@@ -1,9 +1,12 @@
 import { useRef } from "react";
+import { formatTime, getDuration } from "../../../hooks/playerState.js";
 import styles from "./Footer.module.css";
 
 export default function Footer({
   currentTrack = null,
   isPlaying = false,
+  audioStatus = "idle",
+  audioMode = "stems",
   onTogglePlay,
   onPrevTrack,
   onNextTrack,
@@ -24,10 +27,8 @@ export default function Footer({
   const previousVolume = useRef(1);
   const isMuted = volume === 0;
   const durationStr = currentTrack?.duration || "0:00";
-  const [minutes, seconds] = durationStr.split(":").map(Number);
-  const durationSeconds = minutes * 60 + seconds;
-  const elapsedSeconds = Math.floor(progress);
-  const elapsed = `${Math.floor(elapsedSeconds / 60)}:${String(elapsedSeconds % 60).padStart(2, "0")}`;
+  const durationSeconds = getDuration(currentTrack);
+  const elapsed = formatTime(progress);
   const toggleMute = () => {
     if (volume > 0) {
       previousVolume.current = volume;
@@ -38,11 +39,7 @@ export default function Footer({
   };
 
   return (
-    <footer
-      className={styles.footer}
-      aria-label="Player Bar"
-      title="Playback preview: the catalog has no audio sources"
-    >
+    <footer className={styles.footer} aria-label="Player Bar">
       <div className={styles.leftGroup}>
         {currentTrack ? (
           <>
@@ -54,26 +51,37 @@ export default function Footer({
             <div className={styles.trackMeta}>
               <span className={styles.trackTitle}>{currentTrack.title}</span>
               <span className={styles.trackArtist}>{currentTrack.artist}</span>
+              <span className={styles.trackArtist} aria-live="polite">
+                {audioStatus === "error"
+                  ? "Audio unavailable. Press Play to retry."
+                  : audioStatus === "loading"
+                    ? "Loading audio…"
+                    : currentTrack.stems && audioMode === "stems"
+                      ? "Stem audio"
+                      : null}
+              </span>
             </div>
-            <button
-              type="button"
-              className={`${styles.likeBtn} ${isLiked ? styles.likeBtnActive : ""}`}
-              onClick={onToggleLike}
-              aria-label={`${isLiked ? "Unlike" : "Like"} ${currentTrack.title}`}
-              aria-pressed={isLiked}
-              disabled={isPending}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill={isLiked ? "currentColor" : "none"}
-                stroke="currentColor"
-                strokeWidth="2"
+            {!currentTrack.isUpload && (
+              <button
+                type="button"
+                className={`${styles.likeBtn} ${isLiked ? styles.likeBtnActive : ""}`}
+                onClick={onToggleLike}
+                aria-label={`${isLiked ? "Unlike" : "Like"} ${currentTrack.title}`}
+                aria-pressed={isLiked}
+                disabled={isPending}
               >
-                <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-              </svg>
-            </button>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill={isLiked ? "currentColor" : "none"}
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                </svg>
+              </button>
+            )}
           </>
         ) : (
           <>
@@ -243,8 +251,9 @@ export default function Footer({
           type="button"
           onClick={onToggleSoundbar}
           className={`${styles.iconBtn} ${isSoundbarOpen ? styles.activeIcon : ""}`}
-          aria-label="Soundbar equalizer"
-          title="Soundbar"
+          aria-label="Soundbar stem mixer"
+          aria-haspopup="dialog"
+          title="Stem Player"
         >
           <svg
             width="18"
@@ -265,7 +274,7 @@ export default function Footer({
 
         <button
           type="button"
-          className={styles.iconBtn}
+          className={`${styles.iconBtn} ${styles.volumeButton}`}
           onClick={toggleMute}
           aria-label={isMuted ? "Unmute" : "Mute"}
           title={isMuted ? "Unmute" : "Mute"}

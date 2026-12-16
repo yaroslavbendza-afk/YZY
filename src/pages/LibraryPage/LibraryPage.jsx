@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import TrackItem from "../../components/playlist/TrackItem/TrackItem";
 import RequestState from "../../components/ui/RequestState/RequestState";
+import { isPlayableTrack } from "../../hooks/playerState.js";
 import styles from "./LibraryPage.module.css";
 
 const tabs = ["Playlists", "Liked Songs"];
@@ -28,14 +29,15 @@ export default function LibraryPage({
   const likedTracks = likedTrackIds
     .map((id) => tracks.find((track) => track.id === id))
     .filter(Boolean);
+  const playableLikes = likedTracks.filter(isPlayableTrack);
   const isLikedQueue =
-    likedTracks.length === queueTrackIds.length &&
-    likedTracks.every((track, index) => track.id === queueTrackIds[index]);
+    playableLikes.length === queueTrackIds.length &&
+    playableLikes.every((track, index) => track.id === queueTrackIds[index]);
   const isPlayingLiked =
     isPlaying && isLikedQueue && likedTrackIds.includes(currentTrack?.id);
   const handlePlayLiked = () => {
     if (isLikedQueue && currentTrack) onTogglePlay();
-    else if (likedTracks.length) onPlayTrack(likedTracks[0], likedTracks);
+    else if (playableLikes.length) onPlayTrack(playableLikes[0], playableLikes);
   };
 
   return (
@@ -72,7 +74,7 @@ export default function LibraryPage({
           type="button"
           onClick={handlePlayLiked}
           className={styles.likedPlayButton}
-          disabled={!likedTracks.length}
+          disabled={!playableLikes.length}
           aria-label={isPlayingLiked ? "Pause Liked Songs" : "Play Liked Songs"}
         >
           {isPlayingLiked ? "Ⅱ" : "▶"}
@@ -135,7 +137,11 @@ export default function LibraryPage({
                 isLiked
                 isActive={currentTrack?.id === track.id}
                 isPlaying={isPlayingLiked && currentTrack?.id === track.id}
-                onSelect={() => onPlayTrack(track, likedTracks)}
+                onSelect={
+                  isPlayableTrack(track)
+                    ? () => onPlayTrack(track, playableLikes)
+                    : undefined
+                }
                 onToggleLike={() => onToggleLike(track)}
                 onAddToPlaylist={() => onAddToPlaylist(track)}
                 isPending={isPending}

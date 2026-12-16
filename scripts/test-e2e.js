@@ -4,9 +4,9 @@ import { mkdtemp, rm, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "vite";
-import { createApiServer } from "../server/api.js";
+import { createApiServer } from "../backend/src/app.js";
 
-const directory = await mkdtemp(join(tmpdir(), "yzy-mock-e2e-"));
+const directory = await mkdtemp(join(tmpdir(), "yzy-e2e-"));
 const dataFile = join(directory, "db.json");
 const api = createApiServer({ dataFile });
 let client;

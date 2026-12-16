@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const api = spawn(process.execPath, ["server/index.js"], {
+const api = spawn(process.execPath, ["backend/src/server.js"], {
   cwd: root,
   stdio: ["inherit", "inherit", "inherit", "ipc"],
   env: { ...process.env, YZY_API_AUTO_PORT: "1" },
@@ -12,7 +12,8 @@ let stopping = false;
 function stop(code = 0) {
   if (stopping) return;
   stopping = true;
-  for (const child of children) child.kill();
+  if (api.connected) api.disconnect();
+  for (const child of children) if (child !== api) child.kill();
   process.exitCode = code;
 }
 function watch(child) {

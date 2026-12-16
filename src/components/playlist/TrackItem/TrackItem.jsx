@@ -19,21 +19,23 @@ export default function TrackItem({
   isPending = false,
 }) {
   const playLabel = `${isActive && isPlaying ? "Pause" : "Play"} ${title}`;
-  const selectionProps = {
-    onClick: onSelect,
-    role: "button",
-    tabIndex: 0,
-    "aria-label": playLabel,
-    onKeyDown: (event) => {
-      if (
-        event.target === event.currentTarget &&
-        (event.key === "Enter" || event.key === " ")
-      ) {
-        event.preventDefault();
-        onSelect?.();
+  const selectionProps = onSelect
+    ? {
+        onClick: onSelect,
+        role: "button",
+        tabIndex: 0,
+        "aria-label": playLabel,
+        onKeyDown: (event) => {
+          if (
+            event.target === event.currentTarget &&
+            (event.key === "Enter" || event.key === " ")
+          ) {
+            event.preventDefault();
+            onSelect?.();
+          }
+        },
       }
-    },
-  };
+    : undefined;
   const actions = (
     <TrackActions
       title={title}
@@ -50,6 +52,7 @@ export default function TrackItem({
       <div className={styles.listContainer}>
         <article
           className={`${styles.listRow} ${isActive ? styles.listRowActive : ""}`}
+          data-playable={Boolean(onSelect)}
           {...selectionProps}
         >
           <span className={styles.trackIndex}>
@@ -96,6 +99,7 @@ export default function TrackItem({
   return (
     <div
       className={`${styles.gridCard} ${isActive ? styles.gridCardActive : ""}`}
+      data-playable={Boolean(onSelect)}
     >
       <article className={styles.selectionArea} {...selectionProps}>
         <div className={styles.gridCoverWrapper}>
@@ -105,25 +109,27 @@ export default function TrackItem({
             className={styles.gridCoverImg}
             loading="lazy"
           />
-          <div className={styles.playOverlay} aria-hidden="true">
-            <span className={styles.playOverlayBtn}>
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                {isActive && isPlaying ? (
-                  <>
-                    <rect x="6" y="4" width="4" height="16" />
-                    <rect x="14" y="4" width="4" height="16" />
-                  </>
-                ) : (
-                  <polygon points="6 4 20 12 6 20 6 4" />
-                )}
-              </svg>
-            </span>
-          </div>
+          {onSelect && (
+            <div className={styles.playOverlay} aria-hidden="true">
+              <span className={styles.playOverlayBtn}>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  {isActive && isPlaying ? (
+                    <>
+                      <rect x="6" y="4" width="4" height="16" />
+                      <rect x="14" y="4" width="4" height="16" />
+                    </>
+                  ) : (
+                    <polygon points="6 4 20 12 6 20 6 4" />
+                  )}
+                </svg>
+              </span>
+            </div>
+          )}
         </div>
         <h4
           className={`${styles.gridTitle} ${isActive ? styles.textActive : ""}`}

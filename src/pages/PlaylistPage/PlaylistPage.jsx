@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import NotFoundPage from "../NotFoundPage/NotFoundPage";
 import TrackItem from "../../components/playlist/TrackItem/TrackItem";
 import RequestState from "../../components/ui/RequestState/RequestState";
+import { isPlayableTrack } from "../../hooks/playerState.js";
 import styles from "./PlaylistPage.module.css";
 
 function PlaylistEditor({ playlist, isPending, onSave, onCancel }) {
@@ -105,16 +106,18 @@ export default function PlaylistPage({
     const [minutes, seconds] = track.duration.split(":").map(Number);
     return total + minutes * 60 + seconds;
   }, 0);
+  const playableTracks = tracks.filter(isPlayableTrack);
   const isThisQueue =
-    tracks.length === queueTrackIds.length &&
-    tracks.every((track, index) => track.id === queueTrackIds[index]);
+    playableTracks.length === queueTrackIds.length &&
+    playableTracks.every((track, index) => track.id === queueTrackIds[index]);
   const isPlayingThisPlaylist =
     isPlaying &&
     isThisQueue &&
-    tracks.some((track) => track.id === currentTrack?.id);
+    playableTracks.some((track) => track.id === currentTrack?.id);
   const handlePlayAll = () => {
     if (isThisQueue && currentTrack) onTogglePlay();
-    else if (tracks.length) onPlayTrack(tracks[0], tracks);
+    else if (playableTracks.length)
+      onPlayTrack(playableTracks[0], playableTracks);
   };
   const perform = async (action) => {
     setActionError(null);
@@ -161,7 +164,7 @@ export default function PlaylistPage({
           type="button"
           onClick={handlePlayAll}
           className={styles.playAllBtn}
-          disabled={!tracks.length}
+          disabled={!playableTracks.length}
         >
           {isPlayingThisPlaylist ? "Pause" : "Play All"}
         </button>
@@ -236,7 +239,11 @@ export default function PlaylistPage({
               viewMode="list"
               isActive={currentTrack?.id === track.id}
               isPlaying={isPlayingThisPlaylist && currentTrack?.id === track.id}
-              onSelect={() => onPlayTrack(track, tracks)}
+              onSelect={
+                isPlayableTrack(track)
+                  ? () => onPlayTrack(track, playableTracks)
+                  : undefined
+              }
               isLiked={likedTrackIds.includes(track.id)}
               onToggleLike={() => onToggleLike(track)}
               onAddToPlaylist={() => onAddToPlaylist(track)}

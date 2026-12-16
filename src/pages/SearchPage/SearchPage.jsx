@@ -3,6 +3,7 @@ import styles from "./SearchPage.module.css";
 import RequestState from "../../components/ui/RequestState/RequestState";
 import useTracks from "../../hooks/useTracks";
 import useDebouncedValue from "../../hooks/useDebouncedValue";
+import { isPlayableTrack } from "../../hooks/playerState.js";
 
 const browseCategories = [
   {
@@ -50,9 +51,10 @@ export default function SearchPage({
     refetch,
   } = useTracks({ query: debouncedQuery });
   const isSearching = isLoading || debouncedQuery !== activeQuery;
+  const playableResults = results.filter(isPlayableTrack);
   const isResultsQueue =
-    results.length === queueTrackIds.length &&
-    results.every((track, index) => track.id === queueTrackIds[index]);
+    playableResults.length === queueTrackIds.length &&
+    playableResults.every((track, index) => track.id === queueTrackIds[index]);
 
   const handleQueryChange = (val) => {
     if (onSearchChange) onSearchChange(val);
@@ -125,7 +127,11 @@ export default function SearchPage({
                   isPlaying={
                     isPlaying && isResultsQueue && currentTrack?.id === track.id
                   }
-                  onSelect={() => onPlayTrack && onPlayTrack(track, results)}
+                  onSelect={
+                    isPlayableTrack(track)
+                      ? () => onPlayTrack?.(track, playableResults)
+                      : undefined
+                  }
                   isLiked={likedTrackIds.includes(track.id)}
                   onToggleLike={() => onToggleLike(track)}
                   onAddToPlaylist={() => onAddToPlaylist(track)}

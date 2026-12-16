@@ -1,4 +1,4 @@
-import { firstAccount } from "./mock-account";
+import { firstAccount } from "./demo-account";
 
 describe("Protected profile", () => {
   beforeEach(() => {
